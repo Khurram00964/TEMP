@@ -544,8 +544,23 @@ object AndroidConfig {
     // duplicate; the DB row is repaired if it was missing the file).
     // Also: SubtitleEngine.guessExtension gained .ttml (MPV detects external
     // sub formats by extension).
-    const val versionCode = 10223
-    const val versionName = "1.1.123"
+    const val versionCode = 10224
+    const val versionName = "1.1.124"
+    // ROUND 188 (v1.1.124): THE BACKGROUND SYSTEM (the user's order after
+    // the v1.1.122 device report). The design: IMPROVEMENTS-TO-DO-2/12.
+    // - Settings > Appearance > General > Display, under "AMOLED black
+    //   surfaces": Background style - Normal / Ambient / Content. Normal
+    //   (the default) is the historical solid look, unchanged.
+    // - Ambient: the welcome screen's accent-led glows on every screen, the
+    //   composition shifted per screen (the seed = the nav key), a crossfade
+    //   between screens, a slow breathe; home + details carry it at the top.
+    // - Content: the glow colors come from what is on screen - the library's
+    //   covers, the search results, the details page's cover accent, the
+    //   active hero slide; no content = the ambient look.
+    // - core/designsystem: BackgroundStyle, ColorScheme.screenBackground (the
+    //   one see-through rule; 91 paint sites migrated, the rest stay opaque),
+    //   AmbientBackground (ONE root painter, draw-phase clock),
+    //   AmbientContentState + the binders (a cached, token-owned colour).
     // ROUND 187 (v1.1.123): THE DEVICE REPORT on v1.1.122 - the home fixes.
     // - The hero follows the feed: HomeViewModel publishes heroCount (the
     //   merge's hero size) and the hero carousel renders exactly that many
