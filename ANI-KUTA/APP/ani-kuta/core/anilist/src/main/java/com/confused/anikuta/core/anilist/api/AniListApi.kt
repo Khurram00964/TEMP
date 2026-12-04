@@ -131,6 +131,53 @@ class AniListApi(
     }
 
     /**
+     * ROUND 186 (CHUNK 3 / 3B-2): the donghua pool BY GENRE - the merged
+     * index's "From your sources" tiles open this grid when a donghua pool
+     * is in the plan. The genre rides as a VARIABLE (the fetchCategoryPage
+     * discipline), never interpolated into the query text.
+     */
+    suspend fun fetchDonghuaByGenre(
+        genre: String,
+        page: Int = 1,
+        perPage: Int = 20,
+    ): AniListMediaPage = withContext(dispatchers.io) {
+        val gqlQuery = """
+            query (${'$'}name: String, ${'$'}page: Int, ${'$'}perPage: Int) {
+                Page(page: ${'$'}page, perPage: ${'$'}perPage) {
+                    pageInfo { hasNextPage }
+                    media(type: ANIME, countryOfOrigin: CN, genre: ${'$'}name, sort: POPULARITY_DESC) {
+                        id
+                        title { romaji english }
+                        coverImage { large extraLarge }
+                        bannerImage
+                        averageScore
+                        episodes
+                        seasonYear
+                        genres
+                        status
+                    }
+                }
+            }
+        """.trimIndent()
+
+        val variables = buildJsonObject {
+            put("name", genre)
+            put("page", page)
+            put("perPage", perPage)
+        }
+
+        Logger.d("Anikuta:Core:AniList") { "fetchDonghuaByGenre(genre='$genre', page=$page)" }
+
+        val response = executeQueryWithVariables(gqlQuery, variables)
+        val parsed = json.decodeFromString<PagedMediaResponse>(response)
+        val media = parsed.data.Page.media
+        AniListMediaPage(
+            media = media,
+            hasNextPage = parsed.data.Page.pageInfo?.hasNextPage ?: (media.size >= perPage),
+        )
+    }
+
+    /**
      * ROUND 152: one page of a genre's most popular titles (the home's
      * suggestion-field cover pool + the genre browse grid). Same Media shape
      * as [fetchBrowseSection]; pageInfo.hasNextPage drives the grid's infinite

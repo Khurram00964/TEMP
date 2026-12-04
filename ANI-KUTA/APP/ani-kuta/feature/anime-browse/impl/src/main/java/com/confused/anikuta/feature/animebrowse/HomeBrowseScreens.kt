@@ -57,6 +57,9 @@ import coil3.compose.AsyncImage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.confused.anikuta.core.anilist.api.AniListApi
+import com.confused.anikuta.core.datacache.DataCacheRepository
+import com.confused.anikuta.core.content.home.HomeCardCodec
+import com.confused.anikuta.core.content.home.HomeSource
 import com.confused.anikuta.core.anilist.model.AniListAnime
 import com.confused.anikuta.core.anilist.model.AniListMediaPage
 import com.confused.anikuta.core.common.Logger
@@ -72,11 +75,16 @@ import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import com.confused.anikuta.core.preferences.HomePreferences
 import com.confused.anikuta.feature.animedetails.AnimeDetailsKey
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.viewmodel.koinViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -244,7 +252,12 @@ private fun HomeBrowseErrorRow(message: String, retryLabel: String, onRetry: () 
 sealed interface HomeGenresUiState {
     data object Loading : HomeGenresUiState
     data class Error(val message: String) : HomeGenresUiState
-    data class Content(val genres: List<String>, val tags: List<String>) : HomeGenresUiState
+    data class Content(
+        val genres: List<String>,
+        val tags: List<String>,
+        /** ROUND 186 (3B-2): the OTHER providers' genre labels ("From your sources"). */
+        val sources: List<String> = emptyList(),
+    ) : HomeGenresUiState
 }
 
 /**
@@ -262,6 +275,9 @@ sealed interface HomeGenresUiState {
 class HomeGenresViewModel(
     private val anilistApi: AniListApi,
     private val homePreferences: HomePreferences, // ROUND 152: the tags cache
+    // ROUND 186 (3B-2): the merged index - the home pools' own genre labels.
+    private val feedProvider: HomeFeedProvider,
+    private val dataCacheRepository: DataCacheRepository,
 ) : ViewModel() {
 
     companion object {
@@ -301,6 +317,9 @@ class HomeGenresViewModel(
     private val _state = MutableStateFlow<HomeGenresUiState>(HomeGenresUiState.Loading)
     val state: StateFlow<HomeGenresUiState> = _state.asStateFlow()
 
+    /** ROUND 186 (3B-2): the pools the index last served (null = the AniList index). */
+    private var loadedPools: List<HomeFeed>? = null
+
     init {
         load()
     }
@@ -325,7 +344,13 @@ class HomeGenresViewModel(
                     // Write-through: the next entry — and every offline one —
                     // serves from the cache.
                     homePreferences.setPopularTags(result.tags)
-                    _state.value = HomeGenresUiState.Content(STATIC_GENRES, result.tags)
+                    // ROUND 186 (3B-2): a merged index keeps its sources' labels.
+                    val current = _state.value as? HomeGenresUiState.Content
+                    _state.value = HomeGenresUiState.Content(
+                        genres = current?.genres ?: STATIC_GENRES,
+                        tags = result.tags,
+                        sources = current?.sources ?: emptyList(),
+                    )
                 }
                 .onFailure { e ->
                     if (e is CancellationException) throw e
@@ -341,7 +366,64 @@ class HomeGenresViewModel(
     }
 
     fun retry() {
-        load(force = true)
+        val pools = loadedPools
+        if (pools == null) load(force = true) else load(pools, force = true)
+    }
+
+    /**
+     * ROUND 186 (3B-2): the MERGED index for the home's pools - the AniList
+     * tiles only while an AniList pool is in the plan, plus a "From your
+     * sources" group carrying the OTHER providers' labels (read from the
+     * same per-pool caches the home serves from). [force] re-seeds.
+     */
+    fun load(pools: List<HomeFeed>, force: Boolean = false) {
+        if (!force && loadedPools == pools && _state.value is HomeGenresUiState.Content) return
+        loadedPools = pools
+        val hasAniList = pools.any { it.source == HomeSource.ANILIST }
+        val cachedTags = homePreferences.getPopularTags() ?: STATIC_POPULAR_TAGS
+        _state.value = HomeGenresUiState.Content(
+            genres = if (hasAniList) STATIC_GENRES else emptyList(),
+            tags = if (hasAniList) cachedTags else emptyList(),
+        )
+        if (hasAniList && homePreferences.isPopularTagsStale()) fetchTags()
+        loadSourceLabels(pools)
+    }
+
+    /** The pools' own labels land after the cache read (never gate the tiles). */
+    private fun loadSourceLabels(pools: List<HomeFeed>) {
+        viewModelScope.launch {
+            val labels = runCatching { sourceLabels(pools) }
+                .onFailure { e -> Logger.w(TAG) { "the source labels failed: ${e.message}" } }
+                .getOrDefault(emptyList())
+            val current = _state.value as? HomeGenresUiState.Content ?: return@launch
+            _state.value = current.copy(sources = labels)
+        }
+    }
+
+    /**
+     * The pools' cards (cache-first; a missing cache fetches its first page)
+     * -> the labels ONLY the pools that can SERVE a genre carry (AniList and
+     * TMDB have by-genre endpoints) - a tile that opens nothing is never shown.
+     */
+    private suspend fun sourceLabels(pools: List<HomeFeed>): List<String> = coroutineScope {
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val loaded = pools.map { feed ->
+            async {
+                val key = feed.cacheKey(today)
+                val cached = withContext(Dispatchers.IO) {
+                    HomeCardCodec.decode(dataCacheRepository.getBrowseCache(key)?.dataJson)
+                }
+                val cards = cached.ifEmpty {
+                    runCatching { feedProvider.fetch(feed, today) }.getOrDefault(emptyList())
+                }
+                HomePool(feed, cards)
+            }
+        }.awaitAll()
+        val capable = loaded.filter {
+            it.feed.source == HomeSource.ANILIST || it.feed.source == HomeSource.TMDB
+        }
+        if (capable.isEmpty()) return@coroutineScope emptyList<String>()
+        HomeFeedMerge.genreChips(capable, base = emptyList(), limit = 30)
     }
 }
 
@@ -355,9 +437,18 @@ fun HomeGenresScreen(
     onBack: () -> Unit,
     onOpen: (kind: String, name: String) -> Unit,
     viewModel: HomeGenresViewModel = koinViewModel(),
+    // ROUND 186 (3B-2): the home's pools (the HomeFeed names) - the MERGED
+    // index; empty = the AniList index (the historical screen).
+    pools: List<String> = emptyList(),
+    onOpenSourceGenre: (String) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     val pulse = skeletonPulse()
+    LaunchedEffect(pools) {
+        if (pools.isNotEmpty()) {
+            viewModel.load(pools.mapNotNull { name -> HomeFeed.entries.firstOrNull { it.name == name } })
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -366,7 +457,15 @@ fun HomeGenresScreen(
             .verticalScroll(rememberScrollState()),
     ) {
         val meta = when (val s = state) {
-            is HomeGenresUiState.Content -> "${s.genres.size} genres · ${s.tags.size} tags · AniList"
+            is HomeGenresUiState.Content -> if (pools.isEmpty()) {
+                "${s.genres.size} genres · ${s.tags.size} tags · AniList"
+            } else {
+                listOfNotNull(
+                    s.genres.size.takeIf { it > 0 }?.let { "$it genres" },
+                    s.sources.size.takeIf { it > 0 }?.let { "$it from your sources" },
+                    s.tags.size.takeIf { it > 0 }?.let { "$it tags" },
+                ).joinToString(" · ").ifEmpty { "your sources" }
+            }
             else -> null
         }
         HomeBrowseHead(title = "All genres", meta = meta, onBack = onBack)
@@ -383,13 +482,25 @@ fun HomeGenresScreen(
                     HomeGenreSkeletonRows(title = "Popular tags", rows = 5, isFirst = false, pulse = pulse)
                 }
                 is HomeGenresUiState.Content -> {
-                    HomeBrowseGroup("Genres", isFirst = true)
-                    val genreRows = remember(current.genres) { current.genres.chunked(3) }
-                    genreRows.forEach { row ->
-                        HomeCategoryTileRow(labels = row, onOpen = { onOpen(HomeGenreKey.KIND_GENRE, it) })
+                    val hasGenres = current.genres.isNotEmpty()
+                    if (hasGenres) {
+                        HomeBrowseGroup("Genres", isFirst = true)
+                        val genreRows = remember(current.genres) { current.genres.chunked(3) }
+                        genreRows.forEach { row ->
+                            HomeCategoryTileRow(labels = row, onOpen = { onOpen(HomeGenreKey.KIND_GENRE, it) })
+                        }
+                    }
+                    if (current.sources.isNotEmpty()) {
+                        // ROUND 186 (3B-2): the other providers' labels - a tile opens
+                        // that genre across the pools that can serve it.
+                        HomeBrowseGroup("From your sources", isFirst = !hasGenres)
+                        val sourceRows = remember(current.sources) { current.sources.chunked(3) }
+                        sourceRows.forEach { row ->
+                            HomeCategoryTileRow(labels = row, onOpen = onOpenSourceGenre)
+                        }
                     }
                     if (current.tags.isNotEmpty()) {
-                        HomeBrowseGroup("Popular tags", isFirst = false)
+                        HomeBrowseGroup("Popular tags", isFirst = !hasGenres && current.sources.isEmpty())
                         val tagRows = remember(current.tags) { current.tags.chunked(3) }
                         tagRows.forEach { row ->
                             HomeCategoryTileRow(labels = row, onOpen = { onOpen(HomeGenreKey.KIND_TAG, it) })
@@ -497,6 +608,13 @@ sealed interface HomeCategorySource {
      * page - spec H-5). Paged where the provider pages.
      */
     data class Pools(val feeds: List<HomeFeed>) : HomeCategorySource
+
+    /**
+     * ROUND 186 (3B-2): ONE genre across the home's pools - the merged
+     * index's "From your sources" tiles. Only the providers with a by-genre
+     * endpoint answer.
+     */
+    data class PoolGenre(val feeds: List<HomeFeed>, val genre: String) : HomeCategorySource
 }
 
 /** HomeGenreScreen/HomeCatalogScreen's state (the design's load + more pair). */
@@ -631,6 +749,22 @@ class HomeCategoryViewModel(
             // One pool's failure never blanks the page; the merge ranks what landed.
             val media = HomeFeedMerge.ranked(loaded).map { it.toAniListAnime() }
             val anyPaged = source.feeds.any { it.paged }
+            val fullPage = loaded.any { pool -> pool.feed.paged && pool.cards.size >= HOME_POOL_SIZE }
+            AniListMediaPage(media = media, hasNextPage = anyPaged && fullPage)
+        }
+        is HomeCategorySource.PoolGenre -> {
+            val loaded = source.feeds.mapNotNull { feed ->
+                runCatching { feedProvider.byGenre(feed, source.genre, page) }
+                    .onFailure { e ->
+                        Logger.w(TAG) { "${feed.name} by '${source.genre}' page $page failed: ${e.message}" }
+                    }
+                    .getOrNull()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { cards -> HomePool(feed, cards) }
+            }
+            // A provider without the genre contributes nothing; the merge ranks what landed.
+            val media = HomeFeedMerge.ranked(loaded).map { it.toAniListAnime() }
+            val anyPaged = loaded.any { it.feed.paged }
             val fullPage = loaded.any { pool -> pool.feed.paged && pool.cards.size >= HOME_POOL_SIZE }
             AniListMediaPage(media = media, hasNextPage = anyPaged && fullPage)
         }
@@ -792,6 +926,34 @@ fun HomeCatalogScreen(
         metaNote = if (pools != null) "across your sources, by rating" else "popularity",
         unreachableLabel = if (pools != null) "Couldn't reach your sources." else "Couldn't reach AniList.",
         emptyLabel = "Nothing here yet — try again later.",
+        onBack = onBack,
+        onOpenDetails = onOpenDetails,
+        viewModel = viewModel,
+    )
+}
+
+/**
+ * ROUND 186 (3B-2): one genre ACROSS the home's pools - the merged index's
+ * "From your sources" tiles ([HomePoolGenreKey]). [feeds] = the HomeFeed
+ * names the home merged; the grid pages where the providers page.
+ */
+@Composable
+fun HomePoolGenreScreen(
+    feeds: List<String>,
+    genre: String,
+    onBack: () -> Unit,
+    onOpenDetails: (AnimeDetailsKey) -> Unit,
+    viewModel: HomeCategoryViewModel = koinViewModel(),
+) {
+    val pools = remember(feeds) {
+        feeds.mapNotNull { name -> HomeFeed.entries.firstOrNull { it.name == name } }
+    }
+    HomeCategoryGridScreen(
+        title = genre,
+        source = HomeCategorySource.PoolGenre(pools, genre),
+        emptyLabel = "No $genre titles on your sources.",
+        metaNote = "across your sources, by rating",
+        unreachableLabel = "Couldn't reach your sources.",
         onBack = onBack,
         onOpenDetails = onOpenDetails,
         viewModel = viewModel,

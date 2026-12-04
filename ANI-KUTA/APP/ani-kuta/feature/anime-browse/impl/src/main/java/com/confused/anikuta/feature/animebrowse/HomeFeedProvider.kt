@@ -129,10 +129,72 @@ class HomeFeedProvider(
 
     private suspend fun simkl(kind: String, type: HomeType): List<HomeCard> =
         simklTracker.trendingItems(kind).mapNotNull { it.toHomeCardOrNull(type) }
+
+    /**
+     * ROUND 186 (3B-2): a GENRE's titles from ONE pool - the merged index's
+     * "From your sources" tiles. Only the providers with a by-genre endpoint
+     * answer (AniList, TMDB); every other source returns empty WITHOUT a
+     * call, and the grid shows what the others brought. A label a provider
+     * does not know simply yields nothing there. The origin-scoped pools keep
+     * their origin (the Korean-drama pool by "Comedy" stays Korean).
+     */
+    suspend fun byGenre(feed: HomeFeed, genre: String, page: Int): List<HomeCard> {
+        return when (feed.source) {
+            HomeSource.ANILIST -> {
+                val rows = when (feed) {
+                    HomeFeed.ANILIST_TRENDING -> anilistApi.fetchByGenre(genre, page, HOME_POOL_SIZE).media
+                    HomeFeed.ANILIST_DONGHUA -> anilistApi.fetchDonghuaByGenre(genre, page, HOME_POOL_SIZE).media
+                    else -> emptyList()
+                }
+                rows.map { it.toHomeCard(feed.type ?: HomeType.ANIME) }
+            }
+            HomeSource.TMDB -> {
+                val id = tmdbGenreId(genre) ?: return emptyList()
+                val items = when (feed) {
+                    HomeFeed.TMDB_TRENDING_ALL ->
+                        tmdbApi.discoverByGenre("movie", id, page) + tmdbApi.discoverByGenre("tv", id, page)
+                    HomeFeed.TMDB_TRENDING_MOVIES -> tmdbApi.discoverByGenre("movie", id, page)
+                    HomeFeed.TMDB_WESTERN_TV -> tmdbApi.discoverTv(
+                        originCountries = WESTERN_ORIGINS.joinToString("|"), withGenre = id, page = page,
+                    )
+                    HomeFeed.TMDB_DONGHUA_TV -> tmdbApi.discoverTv(
+                        originCountries = "CN",
+                        withGenre = TmdbApi.GENRE_ANIMATION,
+                        andGenre = id,
+                        page = page,
+                    )
+                    HomeFeed.TMDB_CN_DRAMA -> tmdbApi.discoverTv(
+                        originCountries = "CN",
+                        withoutGenre = TmdbApi.GENRE_ANIMATION,
+                        withGenre = id,
+                        page = page,
+                    )
+                    HomeFeed.TMDB_KR_DRAMA -> tmdbApi.discoverTv(
+                        originCountries = "KR",
+                        withoutGenre = TmdbApi.GENRE_ANIMATION,
+                        withGenre = id,
+                        page = page,
+                    )
+                    else -> emptyList()
+                }
+                items.map { it.toHomeCard(feed.type ?: typeFor(it)) }
+            }
+            else -> emptyList()
+        }
+    }
 }
 
 private const val WESTERN_MIN_TRENDING = 5
 private val WESTERN_ORIGINS = setOf("US", "GB", "CA", "AU")
+
+/** The TMDB genre label -> its id (the aliases the home vocabulary uses join). */
+private val TMDB_GENRE_IDS: Map<String, Int> = buildMap {
+    TmdbApi.GENRE_NAMES.forEach { (id, name) -> put(name.lowercase(), id) }
+    put("sci-fi", 878)
+    put("suspense", 53)
+}
+
+private fun tmdbGenreId(label: String): Int? = TMDB_GENRE_IDS[label.trim().lowercase()]
 
 // ── The row mappers (provider model -> HomeCard) ────────────────────────────
 

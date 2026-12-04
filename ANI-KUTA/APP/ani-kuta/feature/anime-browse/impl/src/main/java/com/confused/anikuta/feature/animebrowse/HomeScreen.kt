@@ -622,7 +622,18 @@ fun HomeScreen(
                                         listState.animateScrollToItem(last.coerceAtLeast(0))
                                     }
                                 },
-                                onBrowseAll = { onNavigate(HomeGenresKey) },
+                                onBrowseAll = {
+                                    // ROUND 186 (3B-2): the multi-pool feed's index is the
+                                    // MERGED one (the AniList tiles + "From your sources").
+                                    val pools = catalogFeeds
+                                    onNavigate(
+                                        if (pools != null) {
+                                            HomePoolsGenresKey(feeds = pools.map { it.name })
+                                        } else {
+                                            HomeGenresKey
+                                        },
+                                    )
+                                },
                                 genres = moodGenres,
                                 onOpen = { anime ->
                                     onNavigate(

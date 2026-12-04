@@ -78,6 +78,9 @@ import com.confused.anikuta.feature.animebrowse.HomeCatalogScreen
 import com.confused.anikuta.feature.animebrowse.HomeGenreKey
 import com.confused.anikuta.feature.animebrowse.HomeGenreScreen
 import com.confused.anikuta.feature.animebrowse.HomeGenresKey
+import com.confused.anikuta.feature.animebrowse.HomePoolGenreKey
+import com.confused.anikuta.feature.animebrowse.HomePoolGenreScreen
+import com.confused.anikuta.feature.animebrowse.HomePoolsGenresKey
 import com.confused.anikuta.feature.animebrowse.HomeGenresScreen
 import com.confused.anikuta.feature.animebrowse.HomeScreen
 import com.confused.anikuta.feature.animedetails.AnimeDetailsKey
@@ -1355,6 +1358,23 @@ fun AppRoot() {
             is HomeGenreKey -> HomeGenreScreen(
                 kind = currentKey.kind,
                 name = currentKey.name,
+                onBack = pop,
+                onOpenDetails = { detailsKey -> navigateToDetails(detailsKey) },
+            )
+            // ROUND 186 (CHUNK 3 / 3B-2): the MERGED "All genres" index for the
+            // multi-pool home feed (the AniList tiles while AniList is in the
+            // plan + "From your sources"), and one genre across those pools.
+            is HomePoolsGenresKey -> HomeGenresScreen(
+                onBack = pop,
+                onOpen = { kind, name -> pushKey(HomeGenreKey(kind = kind, name = name)) },
+                pools = currentKey.feeds,
+                onOpenSourceGenre = { genre ->
+                    pushKey(HomePoolGenreKey(feeds = currentKey.feeds, genre = genre))
+                },
+            )
+            is HomePoolGenreKey -> HomePoolGenreScreen(
+                feeds = currentKey.feeds,
+                genre = currentKey.genre,
                 onBack = pop,
                 onOpenDetails = { detailsKey -> navigateToDetails(detailsKey) },
             )

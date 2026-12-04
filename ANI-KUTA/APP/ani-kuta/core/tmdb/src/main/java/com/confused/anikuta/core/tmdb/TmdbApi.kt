@@ -315,6 +315,8 @@ class TmdbApi(
      * @param withGenre e.g. [GENRE_ANIMATION] (the donghua pool).
      * @param withoutGenre e.g. [GENRE_ANIMATION] (the drama pools exclude
      *   the animation, which is its own home type).
+     * @param andGenre ROUND 186 (3B-2): a SECOND with-genre (TMDB ANDs a
+     *   comma list) - the donghua pool by genre = animation AND the genre.
      */
     suspend fun discoverTv(
         originCountries: String? = null,
@@ -322,6 +324,7 @@ class TmdbApi(
         withoutGenre: Int? = null,
         sortBy: String = "popularity.desc",
         page: Int = 1,
+        andGenre: Int? = null,
     ): List<TmdbItem> = withContext(Dispatchers.IO) {
         if (!configured()) return@withContext emptyList()
         val params = mutableListOf(
@@ -331,7 +334,8 @@ class TmdbApi(
             "page" to page.toString(),
         )
         if (!originCountries.isNullOrBlank()) params += "with_origin_country" to originCountries
-        if (withGenre != null) params += "with_genres" to withGenre.toString()
+        val genres = listOfNotNull(withGenre, andGenre).joinToString(",")
+        if (genres.isNotEmpty()) params += "with_genres" to genres
         if (withoutGenre != null) params += "without_genres" to withoutGenre.toString()
         parseItems(get("/discover/tv", *params.toTypedArray()), defaultMediaType = "tv")
     }
@@ -362,11 +366,16 @@ class TmdbApi(
 
     /**
      * ROUND 165 (STEP-3d depth): the by-genre discover (the mood chips' overall
-     * content — NOT the trending). Sorted by popularity, page 1.
+     * content — NOT the trending). Sorted by popularity.
+     *
+     * ROUND 186 (CHUNK 3 / 3B-2): the [page] joins (the home's merged genre
+     * grids page), and the list is NAMED for the parser - the discover lists
+     * omit `media_type`, so a TV discover used to parse its rows as movies.
      */
     suspend fun discoverByGenre(
         mediaType: String, // "movie" | "tv"
         genreId: Int,
+        page: Int = 1,
     ): List<TmdbItem> = withContext(Dispatchers.IO) {
         if (!configured()) return@withContext emptyList()
         parseItems(
@@ -376,8 +385,9 @@ class TmdbApi(
                 "with_genres" to genreId.toString(),
                 "include_adult" to "false",
                 "sort_by" to "popularity.desc",
-                "page" to "1",
+                "page" to page.toString(),
             ),
+            defaultMediaType = mediaType,
         )
     }
 }
