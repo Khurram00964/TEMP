@@ -35,6 +35,8 @@ dependencies {
     implementation(project(":core:tvmaze"))
     implementation(project(":core:tracker-mal"))
     implementation(project(":core:tracker-simkl"))
+    // The trackers' supertype (BaseTracker) must be on THIS module's classpath too.
+    implementation(project(":core:tracker-api"))
 
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.tooling.preview)

@@ -17,6 +17,7 @@ import com.confused.anikuta.core.content.home.HomeFeed
 import com.confused.anikuta.core.content.home.HomeFeedMerge
 import com.confused.anikuta.core.content.home.HomeFeedMode
 import com.confused.anikuta.core.content.home.HomeFeedPlan
+import com.confused.anikuta.core.content.home.HomeFeedPlanner
 import com.confused.anikuta.core.content.home.HomePool
 import com.confused.anikuta.core.preferences.HomeAirsSource
 import com.confused.anikuta.core.preferences.HomePreferences

@@ -132,7 +132,8 @@ class HomeFeedEngineTest {
         val rail = HomeFeedMerge.rail(listOf(a, b), heroKeys)
 
         assertEquals(
-            listOf("tmdb:1", "anilist:3", "tmdb:2", "anilist:4"),
+            // Pool A's card first each round: A3, B1, A4, B2.
+            listOf("anilist:3", "tmdb:1", "anilist:4", "tmdb:2"),
             rail.map { it.key },
         )
     }
@@ -155,7 +156,9 @@ class HomeFeedEngineTest {
         // The hero (the higher-scored TMDB five first, then the AniList five) leads.
         assertTrue(ranked.take(10).all { it.source == TMDB || it.source == ANILIST })
         assertEquals(5, ranked.takeWhile { it.source == TMDB }.count())
-        assertEquals(5, ranked.drop(5).takeWhile { it.source == ANILIST }.count())
+        assertTrue(ranked.drop(5).take(5).all { it.source == ANILIST })
+        // The rail is the round-robin of what is left: A6, then B6.
+        assertEquals(listOf("anilist:6", "tmdb:6"), ranked.drop(10).map { it.key })
     }
 
     // ── The dedupe ───────────────────────────────────────────────────────────
@@ -361,9 +364,15 @@ class HomeFeedEngineTest {
 
         for (sample in samples) {
             val packed = sample.packedAnimeId
-            assertEquals(sample.kindIndex, (-packed) % 8)
-            assertEquals(sample.remoteId, (-packed) / 8)
-            if (sample.source == ANILIST) assertTrue(packed > 0) else assertTrue(packed < 0)
+            if (sample.source == ANILIST) {
+                // The plain positive AniList id - the home's default path.
+                assertEquals(sample.remoteId, packed)
+                assertTrue(packed > 0)
+            } else {
+                assertTrue(packed < 0)
+                assertEquals(sample.kindIndex, (-packed) % 8)
+                assertEquals(sample.remoteId, (-packed) / 8)
+            }
         }
         assertEquals(5, card(TMDB, 1, movie = true).kindIndex)
         assertEquals(6, card(TMDB, 1, movie = false).kindIndex)

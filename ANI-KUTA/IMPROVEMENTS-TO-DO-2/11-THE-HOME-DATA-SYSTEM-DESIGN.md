@@ -42,33 +42,33 @@ HomeCard(            // the render model — maps 1:1 onto AniListAnime for the 
 HomePool(source, type, cards, ranking: List<HomeCard> = the provider's own order)
 ```
 
-- **Score normalization** (the hero rule needs ONE scale): AniList `averageScore` as-is · TMDB `vote_average × 10` · MAL `mean × 10` · TVmaze `rating.average ÷ 10 × 100` · Simkl: no rating → `null`.
-- **Rendering**: the composables keep consuming `AniListAnime`; ONE adapter `HomeCard.toAniListAnime()` sets `id = packedId(remoteId, source, tmdbKind)` so the hero, the rail, the field and the mood chips stay UNTOUCHED (A2 holds). The origin table `cardsByKey` lives in the VM for the tap routing.
+- **Score normalization** (the hero rule needs ONE scale): AniList `averageScore` as-is · TMDB `vote_average × 10` · MAL `mean × 10` · TVmaze `rating.average × 10` · Simkl `ratings.simkl.rating × 10` (none → `null`).
+- **Rendering**: the composables keep consuming `AniListAnime`; ONE adapter `HomeCard.toAniListAnime()` sets `id = packedId(remoteId, source, tmdbKind)` so the hero, the rail, the field and the mood chips stay UNTOUCHED (A2 holds). AS BUILT no origin table is needed: the composables already navigate with `AnimeDetailsKey.AniList(anime.id)`, and the packed id IS that id.
 - **Routing**: a tap resolves `key → HomeCard` → `AnimeDetailsKey.AniList(animeId = packedId, coverUrl, title)` — the SAME path the search page uses (A6). No search hand-off, ever (spec H-5).
 
 ## 2. THE MODE — Settings → Home page → Data
 
 - **`BY_TYPE` (the default)** — "what do you want to see". Six multi-select types. The default set = `ANIME` only → the upgrade is invisible until the user opts in.
-- **`BY_SOURCE`** — "where do you want it from". Four selectable sources (AniList / TMDB / MAL / Simkl); each enabled source contributes its best general feed as ONE pool. TVmaze is listed but not selectable (§2.2 — schedule only).
-- **Instant apply**: both selections are reactive flows (`homePreferences.feedSelectionFlow`); the VM `flatMapLatest`s on them — no screen reload (the round-164 behaviour, kept).
+- **`BY_SOURCE`** — "where do you want it from". Five selectable sources (AniList / TMDB / TVmaze / MAL / Simkl); each enabled source contributes its best general feed as ONE pool (TVmaze's = today's TV lineup, §2.2).
+- **Instant apply**: the selections are reactive flows (`feedModeFlow` + `selectedTypesFlow` / `selectedSourcesFlow`, combined with the round-184 source toggles into one plan); the VM `collectLatest`s on the plan — no screen reload (the round-164 behaviour, kept).
 - **The at-least-one guard**: the last item of the active mode refuses OFF + a toast "At least one stays on" (the r184 rule, reused).
-- **The r184 coupling (honest, never silent)**: a source switched OFF in Settings → Search → Data sources shows in BY_SOURCE and BY_SOURCE-derived types as a DIMMED row with the caption "Off in Search settings" — tappable only to jump there. It cannot be enabled from two places with two truths.
+- **The r184 coupling (honest, never silent)**: a source switched OFF in Settings → Search → Data sources shows in BY_SOURCE and BY_SOURCE-derived types as a DIMMED row stating the reason; a tap jumps to the Search settings (the one place the switch lives). The same lines sit under the list as the honest notes + an "Open Search settings" link. It cannot be enabled from two places with two truths.
 - **The UI**: the recovered list format VERBATIM (the icon tile + the bold name + the check + the accent border on the selected row — the user: "it was perfect"), under a two-segment mode switch at the top. The list cross-fades + `animateContentSize` on a mode switch; a row's selection animates (border + tint + the check scale-in); a haptic per toggle.
 
 ### 2.1 The provider mapping (BY_TYPE)
 
 | Type | Primary pool | Secondary pool | Honest gap |
 |------|-------------|----------------|------------|
-| **Anime** | AniList `TRENDING_DESC` | MAL `topAnime` (ranking) | — |
+| **Anime** | AniList `TRENDING_DESC` | MAL `topAnime` (the by-popularity ranking) | — |
 | **Movies** | TMDB `/trending/movie/day` → fallback `/movie/popular` | Simkl `trending(movie)` — only when linked | — |
-| **Western series** | TMDB `/trending/tv/day` filtered `origin_country ∈ US, GB, CA, AU` → fallback `/discover/tv?with_origin_country=US\|GB\|CA\|AU` | Simkl `trending(tv)` — only when linked | TVmaze has no trending — it feeds AIRS only (§5) |
+| **Western series** | TMDB `/trending/tv/day` filtered `origin_country ∈ US, GB, CA, AU` → fallback `/discover/tv?with_origin_country=US\|GB\|CA\|AU` | TVmaze today's lineup + Simkl `trending(tv)` — only when linked | — (the TVmaze AIRS rows are the named follow-up, §5) |
 | **Donghua** | AniList `countryOfOrigin: CN` (keyless) | TMDB `/discover/tv?with_origin_country=CN&with_genres=16` | — |
 | **Chinese dramas** | TMDB `/discover/tv?with_origin_country=CN&without_genres=16&sort_by=popularity.desc` | — | **TMDB-only** — needs the TMDB key |
 | **Korean dramas** | TMDB `/discover/tv?with_origin_country=KR&without_genres=16&sort_by=popularity.desc` | — | **TMDB-only** — needs the TMDB key |
 
 - Western series INCLUDES Western animation (genre 16) by default — "donghua" is the separate type, so Avatar / The Last Airbender are not evicted from "series". (A default, reversible by adding `without_genres=16`.)
 - `include_adult=false` on every TMDB call (the search rule).
-- **Dedupe across pools** (one title, two providers): by normalized title + year; the PRIMARY pool's card wins. Same title within a pool: the first wins.
+- **Dedupe** (AS BUILT): the same provider id reached through two pools (an anime that is also a donghua-pool hit), then the best-effort cross-provider match by the normalized title + year. The EARLIER pool wins (the plan's order is the priority).
 
 ### 2.2 The pools (BY_SOURCE)
 
@@ -76,32 +76,35 @@ HomePool(source, type, cards, ranking: List<HomeCard> = the provider's own order
 |--------|----------|------------------------|
 | AniList | trending | never (keyless) — a network failure is an error, not an empty |
 | TMDB | `/trending/all/day` | the key blank → an honest reason "TMDB key missing" |
-| MAL | `topAnime` | an API failure |
-| Simkl | `trending(all kinds merged)` | not linked → an honest reason "Simkl not linked" |
+| TVmaze | today's US network lineup, the best-rated first | an API failure (a day with nothing rated still lists the shows) |
+| MAL | `topAnime` (by popularity) | an API failure |
+| Simkl | `trending(movies)` + `trending(tv)` merged | not linked → an honest reason "Simkl is not linked - link it under More - Trackers" |
 
-> ⚠ **TVmaze is NOT a selectable BY_SOURCE pool — the live check decided this
-> (2026-12-04).** `/shows?page=1` is ID-ordered (250 = "Kirby Buckets" first;
+> ⚠ **TVmaze's pool is the SCHEDULE, not the index — the live check decided
+> this (2026-12-04).** `/shows?page=1` is ID-ordered (250 = "Kirby Buckets" first;
 > 228/245 rated) and pages 40+ are ~7% rated (18 of 234 on page 40) — the
 > index is NOT a "best" feed, and sorting it client-side would be faking a
-> ranking. TVmaze feeds the AIRS section only (§5). Its row shows DIMMED with
-> the caption "Schedule only". Nothing is padded.
+> ranking. What TVmaze honestly has is `/schedule?country=US` — today's
+> network lineup, ONE call, deduped to one row per show, ordered by its own
+> rating (the unscored sink). That is the "TVmaze → Western series" pool
+> (the user's recorded mapping). Nothing is padded.
 
 **The live verification record (the spec H-4 rule):**
 
 | Endpoint | Result | Consequence |
 |----------|--------|-------------|
-| TVmaze `/shows?page=1…200` | 200 · the ID-ordered index, sparse ratings | TVmaze = schedule only (above) |
+| TVmaze `/shows?page=1…200` | 200 · the ID-ordered index, sparse ratings | the lineup, never the index (above) |
 | AniList `countryOfOrigin: CN` | `http=000` from this machine in 0.03s (graphql.anilist.co unreachable here; anilist.co itself answers 200) — NOT verifiable from the dev machine | The query is unchanged from the recovered round-165 build, which switched the donghua feed correctly ON DEVICE; the first device round re-confirms |
 | MAL ranking | `Invalid client id` without the app's id (expected) | Uses the app's existing `topAnime` path, untouched |
 | TMDB discover | Not curled (the key is never placed on a command line) | The `with_origin_country` / `without_genres` params are the documented v3 discover filters; the first device round confirms |
 
 ## 3. THE HERO — scales across sources by rating
 
-1. Each enabled pool (per source in BY_SOURCE, per primary+secondary pool in BY_TYPE) offers its **top 5 by the provider's own ranking**.
-2. The candidates are merged and sorted by the **normalized score, descending**; unscored cards sink below every scored card.
-3. Ties → the stable order of §2's source list (deterministic, no flicker between refreshes).
-4. The result is trimmed to `HERO_COUNT = 5` (unchanged). With 2+ pools this is "5 × sources by rating": every source gets its fair shot, the rating decides.
-5. **Honest caveat (written down, not hidden):** the providers' score DISTRIBUTIONS differ (AniList means ≈ 75, TMDB ≈ 70). A cold pool can be shut out of the hero by a generous one. The cross-source score normalization is the user's DEFERRED item — until then the hero is "by rating, as reported".
+1. **ONE pool** (the default anime-only home): its first 5 cards in the PROVIDER's own order — no rating sort. The default home is byte-identical to before.
+2. **Two or more pools**: each pool offers its **top 5 by the provider's own ranking**, and ALL of them are kept — the hero SCALES: 2 pools → 10 slides, 4 pools → 20. The candidates are ordered by the **normalized score, descending**; unscored cards sink below every scored card.
+3. Ties → the round-robin order of the pools (stable, no flicker between refreshes).
+4. Why "5 per source, all kept" rather than "merged and trimmed to 5": a trimmed hero lets one generous source shut the others out entirely — and an all-time ranking among the pools would freeze the hero on the same five classics. Every source gets its share; the rating decides the ORDER.
+5. **Honest caveat (written down, not hidden):** the providers' score DISTRIBUTIONS differ (AniList means ≈ 75, TMDB ≈ 70, MAL's popular ranking ≈ 85). The ORDER therefore leans toward the generous providers. The cross-source score normalization is the user's DEFERRED item — until then the hero is "by rating, as reported".
 
 ## 4. THE SECTIONS — every one fed from the merged pools
 
@@ -112,15 +115,15 @@ HomePool(source, type, cards, ranking: List<HomeCard> = the provider's own order
 | Airs today | §5 | unchanged |
 | Trending rail | the hero picks first, then a RANK ROUND-ROBIN across the pools (pool A #1, pool B #1, … A #2, B #2 …), deduped by key | unchanged |
 | Suggested field | a random sample across ALL pools (the field follows the selection — no stale covers, spec H-3); re-derives on the selection change | unchanged |
-| Mood / genre chips | the merged genre vocabulary of the enabled pools (AniList's genres for anime/donghua; TMDB's genre names for the rest), deduped case-insensitively, the top 10 by frequency; a chip taps → every enabled pool that KNOWS the genre contributes; a pool that fails contributes nothing and logs | unchanged |
-| Popular tags | AniList-only data (tags do not exist elsewhere) — the tags surface only when an AniList-backed type/source is enabled | unchanged |
-| All-genres page | the same merged vocabulary (spec H-6) | unchanged |
+| Mood / genre chips | AS BUILT: with an AniList pool present the home's own seven chips come first (the anime-only home keeps exactly its seven), then the OTHER providers' labels by frequency (the aliases merged: Science Fiction → Sci-Fi, Thriller → Suspense; "TV Movie" dropped). With NO AniList pool the chips are purely the data's genres by frequency. A chip filters the merged feed locally (the round-152 behaviour — no extra fetch) | unchanged |
+| Popular tags | AniList-only data (tags do not exist elsewhere) — the index page stays AniList's in this release | unchanged |
+| All-genres page | ⚠ NOT YET MERGED: the index (HomeGenresKey) still lists AniList's genres + tags only. On the multi-pool feed the home's chips already carry the merged vocabulary; the merged INDEX + the non-AniList genre grids are the named follow-up 3B-2 | unchanged |
 
-**Missing-data law ("missing = hidden, never silently empty"):**
-- A section with zero cards after every pool contributed → the section is HIDDEN (no empty head, no blank rail).
-- One pool's failure → logged with its source + reason, the others render (spec H-2 failure isolation).
-- EVERY pool failed AND no cache → `HomeState.Error` carrying the per-source reasons (rendered as a short list: "AniList: timeout · TMDB: key missing").
-- A cache hit renders first, the refresh replaces it in place (the existing cache-first path).
+**Missing-data law ("missing = hidden, never silently empty") — AS BUILT:**
+- A section with zero cards after every pool contributed → the section is HIDDEN (no empty head, no blank rail, no demo covers).
+- One pool's failure → logged with its feed name + reason, the others render, and ONE toast names the sources that did not load.
+- EVERY pool failed AND no cache: the full-screen `HomeState.Error` carrying the per-source reasons when nothing else is on screen; otherwise the feed section goes away and an inline notice sits where the hero was (the reason + Retry) — the top bar always stays.
+- A cache hit renders first, the refresh replaces it in place.
 
 ## 5. THE AIRS — the contract is kept, the coverage is stated
 
@@ -130,30 +133,40 @@ HomePool(source, type, cards, ranking: List<HomeCard> = the provider's own order
 
 ## 6. THE SEE-ALL — kind-aware catalogs (spec H-5)
 
-- `HomeCatalogKey(query, title)` gains **additive** fields: `source`, `type` (defaults = the AniList behaviour, so saved backstacks stay deserializable).
-- The catalog screen branches: AniList → the existing browse unchanged; TMDB → the discover/trending fetcher by `type`; MAL → the ranking; Simkl → trending. Each with the infinite scroll the catalog already has.
+- AS BUILT: `HomeCatalogKey(query, title, feeds)` — the **additive** `feeds` field carries the `HomeFeed` enum NAMES of the pools the home merged (empty = the AniList browse-sort catalog; saved backstacks stay deserializable).
+- The catalog's `HomeCategorySource.Pools` serves the SAME pools, merged by the engine's rank, in the existing 3-column grid — paged where the provider pages (AniList, TMDB, MAL; the lineup and the Simkl lists are one page deep).
+- The taps ride the details page's packed ids — the hero, the rail, the mood rail, the field and the catalog needed NO routing change (they already navigate with `AnimeDetailsKey.AniList(id)`).
 - The BANNED route stays banned: the see-all never opens the search page.
 
-## 7. Caching, failure, logging
+## 7. Caching, failure, logging — AS BUILT
 
-- Per-pool cache keys under the SAME codec: `home_pool_<source>_<type>` (6h TTL — the kept default). `BrowseCacheCodec` gains the origin columns (additive — old blobs decode with `source = ANILIST`).
-- Every pool fetch: its own `runCatching` + `Logger.e(TAG, e)` with the pool key; the success logs the row count per pool.
-- A silent empty list is a BUG (the 10-doc rule): a provider returning 0 rows logs at WARN with the exact request.
+- Per-pool cache keys `home_pool_<feed>` under the same 6-hour browse-cache store (the TV lineup is date-scoped: `…_yyyyMMdd`). The payload is the `HomeCardCodec` (kotlinx serialization — additive fields, a corrupt blob decodes to empty and re-fetches); `BrowseCacheCodec` is untouched.
+- Every pool fetch runs in parallel with its own `runCatching` + `Logger.e(TAG, e)` carrying the feed name; the success logs the row count per pool; 0 rows logs at WARN.
+- A selection change mid-load CANCELS the old load (`collectLatest`) — a slow pool never lands on top of a newer selection.
 
-## 8. The phases (each = one CI-verified round)
+## 8. The phases (as executed — each step CI-gated)
 
-| Phase | Scope | Risk |
-|-------|-------|------|
-| **3A** | The model + the merge engine + the provider layer + the settings screen. Pure functions: `HomeFeedMerge` (hero / rail / field / vocab / dedupe) with a JVM unit test (`HomeFeedMergeTest`) riding `db-tests.yml` | low — additive |
-| **3B** | The home wiring: the pools → the sections, the origin routing, the see-all catalogs, the all-genres page | medium |
-| **3C** | The animations + the audit + the device checklist | low |
+| Phase | Scope | Status |
+|-------|-------|--------|
+| **3A** | The model + the planner + the merge engine + the 28-test lock file (`HomeFeedEngineTest`, riding `db-tests.yml`) + the provider layer + the Home page settings screen | built |
+| **3B** | The home wiring: the plan collector, the two paths, the merged chips, the pooled field, the source-aware see-all, missing = hidden, the honest notices | built |
+| **3B-2** | The all-genres INDEX on the multi-pool feed (the merged vocabulary + the non-AniList genre grids) | next |
+| **3C** | The animations audit + the device checklist | next |
 
-Schema: v8 → v8 (no DB migration in any phase — the browse cache rows are generic key/JSON).
+- 3A and 3B ship in ONE release: a settings screen whose switches do nothing yet is a dead switch — never shipped alone.
+- Schema: v8 → v8 (no DB migration in any phase — the browse cache rows are generic key/JSON).
+
+**The CI build log (the compile gates along the way):**
+
+| Gate | Commit | Result | Causes |
+|------|--------|--------|--------|
+| #1 (3A) | `54ee670c` | 🔴 build + tests | (1) Kotlin NESTS block comments — a `` `/movie/*` `` inside a KDoc swallowed the rest of `TmdbApi`'s companion ("Missing '}'" / "Unclosed comment"); (2) two test assertions indexed a pool instead of its cards. Both fixed; a trap scanner (nested comment openers, brace depth, unterminated strings) now runs over every touched file before a push |
+| #2 (3B) | `8d58c513` | see the round record | — |
 
 ## 9. Open defaults (chosen, reversible)
 
 1. Western series includes Western animation (§2.1).
 2. BY_TYPE is the default mode; anime-only is the default selection.
-3. TVmaze is NOT selectable in BY_SOURCE (no trending/index worth ranking — the live check); it feeds the schedule only.
+3. TVmaze's pool is TODAY'S TV LINEUP — the US network schedule (`/schedule?country=US`), the best-rated shows first (the index is ID-ordered and cannot be ranked honestly — the live check). It is selectable in BY_SOURCE and is a Western-series feed in BY_TYPE.
 4. Simkl needs a link before it contributes; the row says so.
 5. The cross-source score normalization stays deferred (the user's order).
