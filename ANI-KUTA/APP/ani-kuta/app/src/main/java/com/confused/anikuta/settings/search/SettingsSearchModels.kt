@@ -62,6 +62,9 @@ enum class SettingsSearchPage(
     // Round 143: the torrent engine's page + the permissions hub.
     TORRENT("Torrent", "Settings → Torrent"),
     PERMISSIONS("Permissions", "Settings → Permissions"),
+    // ROUND 186 (CHUNK 3): the home data system's page (the by-type /
+    // by-source picker + the airs today source).
+    HOME_PAGE("Home page", "Settings → Home page"),
 }
 
 /**

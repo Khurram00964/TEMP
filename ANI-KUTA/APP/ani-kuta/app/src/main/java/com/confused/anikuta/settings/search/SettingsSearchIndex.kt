@@ -157,6 +157,43 @@ object SettingsSearchIndex {
                     "battery", "overlay", "storage access", "deny"),
             ),
         )
+        // ── ROUND 186 (CHUNK 3): the Home page - the home data system ──
+        // The hub row (the landing pulses the hub's own "Home page" row).
+        add(
+            SettingsSearchEntry(
+                id = "hub.home_page",
+                title = "Home page",
+                page = SettingsSearchPage.HOME_PAGE,
+                anchor = "",
+                keywords = listOf("home", "homepage", "home screen", "home feed", "home data",
+                    "feed", "landing", "main page", "discover"),
+            ),
+        )
+        // The Data card: the by-type / by-source picker (every type + source
+        // name is a keyword - the natural way a user looks for this).
+        add(
+            SettingsSearchEntry(
+                id = "home.data",
+                title = "What the home shows",
+                page = SettingsSearchPage.HOME_PAGE,
+                anchor = "home_data",
+                keywords = listOf("type", "types", "by type", "source", "sources", "by source",
+                    "anime", "movies", "movie", "films", "series", "western series", "tv shows",
+                    "donghua", "chinese animation", "chinese drama", "cdrama", "korean drama",
+                    "kdrama", "k drama", "anilist", "tmdb", "tvmaze", "mal", "simkl",
+                    "trending", "content kinds", "what to show"),
+            ),
+        )
+        add(
+            SettingsSearchEntry(
+                id = "home.airs_source",
+                title = "Airs today source",
+                page = SettingsSearchPage.HOME_PAGE,
+                anchor = "home_airs",
+                keywords = listOf("airs", "airing", "airing today", "airs today", "schedule",
+                    "library", "global", "timeline", "episodes today", "upcoming"),
+            ),
+        )
         // D-741 (round 116): the hub.about entry RETIRED with the Settings
         // hub's About row (the More page owns the door now). The about.*
         // page entries below stay — the search keeps routing to the live

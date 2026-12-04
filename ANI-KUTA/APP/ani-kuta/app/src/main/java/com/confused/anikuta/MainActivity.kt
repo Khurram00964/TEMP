@@ -510,6 +510,10 @@ object AppearanceGeneralKey : NavKey
 @Serializable
 object SearchPageSettingsKey : NavKey
 
+/** ROUND 186 (CHUNK 3): the Home page settings - the home data system. */
+@Serializable
+object HomePageSettingsKey : NavKey
+
 @Serializable
 object DetailsPageSettingsKey : NavKey
 
@@ -1885,6 +1889,8 @@ fun AppRoot() {
                 onOpenNotifications = { pushKey(NotificationsKey) },
                 onOpenPlayerSettings = { pushKey(PlayerSettingsKey) },
                 onOpenVideoCaching = { pushKey(VideoCachingKey) },
+                // ROUND 186 (CHUNK 3): the Home page door (the data system).
+                onOpenHomePage = { pushKey(HomePageSettingsKey) },
                 onOpenBackupRestore = { pushKey(BackupRestoreKey) },
                 onOpenTorrent = { pushKey(TorrentKey) },
                 onOpenPermissions = { pushKey(PermissionsKey) },
@@ -1961,6 +1967,8 @@ fun AppRoot() {
                         SettingsSearchPage.PROFILE -> pushKey(ProfileKey)
                         SettingsSearchPage.TORRENT -> pushKey(TorrentKey)
                         SettingsSearchPage.PERMISSIONS -> pushKey(PermissionsKey)
+                        // ROUND 186 (CHUNK 3): the home data system's page.
+                        SettingsSearchPage.HOME_PAGE -> pushKey(HomePageSettingsKey)
                     }
                 },
                 highlightAnchor = remember {
@@ -2189,6 +2197,19 @@ fun AppRoot() {
                 onBack = pop,
                 searchPreferences = org.koin.core.context.GlobalContext.get()
                     .get<com.confused.anikuta.core.preferences.SearchPreferences>(),
+            )
+            is HomePageSettingsKey -> com.confused.anikuta.settings.HomePageSettingsScreen(
+                onBack = pop,
+                homePreferences = org.koin.core.context.GlobalContext.get()
+                    .get<com.confused.anikuta.core.preferences.HomePreferences>(),
+                searchPreferences = org.koin.core.context.GlobalContext.get()
+                    .get<com.confused.anikuta.core.preferences.SearchPreferences>(),
+                // D-558: the search-landing anchor (the Data card / the Airs card).
+                highlightAnchor = remember {
+                    SettingsSearchNavigator.takeAnchor(SettingsSearchPage.HOME_PAGE)
+                },
+                // The "off in Search settings" rows jump to the one switch.
+                onOpenSearchDataSources = { pushKey(SearchPageSettingsKey) },
             )
             is AppearanceGeneralKey -> AppearanceGeneralScreen(
                 onBack = pop,

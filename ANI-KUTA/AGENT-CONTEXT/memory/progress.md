@@ -2230,5 +2230,7 @@ Run **40000778322** (head 2a99ca40): **GREEN — VERIFIED** (queried via the API
   - refreshMetadataEnrichment: the mergedExtras helper — the extras read-modify-write per provider branch (the MAL's rich detail lands: the themes/the studios/the duration/the rank/the popularity — "7 of 25" no more; the TVmaze genres ride the genres row now).
   - The VM's extrasFlow (the load sets it from the details row, the enrichments update it, the reset clears it).
   - The details page's DETAILS INFO GRID after the genres — the "Label: value" chips, present-only.
-- **THE RELEASE:** v1.1.121/10221 dispatched (c5105081; 6 files, +186/−3). Schema v8→v8.
+- **THE CI TRAIL:** the twin pattern — **46148911700 GREEN (the release created 13:24:20Z) / 46148913336 the red twin** (its ONLY failed step = "Create GitHub Release", 50s AFTER the winner; the compile + the dexing passed in both — zero `e: file`). The watcher had locked onto the losing twin — the lesson: read the step conclusions of BOTH twins before calling a red.
+- **THE RELEASE:** v1.1.121/10221 LIVE on TEMP (c5105081; 6 files, +186/−3; the assets: the arm64 debug APK + SHA256SUMS). Schema v8→v8.
+- **THE FOLLOW-UP (rides the Chunk-3 commit):** TvmazeApi carried a stray NESTED `show(id)` inside `schedule()` (a round-171 leftover — dead code shadowing the member) — removed.
 - **NEXT:** Chunk 3 — the home data system, DESIGN-FIRST (the design doc: the source/type model, the per-type provider mapping, the hero scaling, the airs contract, the section merges — before any code).

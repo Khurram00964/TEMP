@@ -5,6 +5,9 @@ import com.confused.anikuta.core.trackerapi.TrackerKeys
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -39,9 +42,43 @@ class TmdbApi(
         private const val IMAGE_BASE = "https://image.tmdb.org/t/p/w342"
         private const val BACKDROP_BASE = "https://image.tmdb.org/t/p/w780"
 
+        /**
+         * ROUND 186 (CHUNK 3 - the home data system): the genre ids the LIST
+         * payloads carry (trending / discover return `genre_ids`, never the
+         * names). The ids are TMDB's fixed constants (the documented genre
+         * list), so the home cards resolve their labels with NO extra call.
+         */
+        val GENRE_NAMES: Map<Int, String> = mapOf(
+            28 to "Action", 12 to "Adventure", 16 to "Animation", 35 to "Comedy", 80 to "Crime",
+            99 to "Documentary", 18 to "Drama", 10751 to "Family", 14 to "Fantasy", 36 to "History",
+            27 to "Horror", 10402 to "Music", 9648 to "Mystery", 10749 to "Romance",
+            878 to "Science Fiction", 53 to "Thriller", 10752 to "War", 37 to "Western",
+            10759 to "Action & Adventure", 10762 to "Kids", 10763 to "News", 10764 to "Reality",
+            10765 to "Sci-Fi & Fantasy", 10766 to "Soap", 10767 to "Talk", 10768 to "War & Politics",
+        )
+
+        /** The Animation genre id (the donghua / drama type splits key on it). */
+        const val GENRE_ANIMATION = 16
+
         /** 0 = "unreleased"/unknown year. */
         private fun yearOf(date: String?): Int? =
             date?.takeIf { it.length >= 4 }?.substring(0, 4)?.toIntOrNull()
+
+        /** ROUND 186: a null-safe text read (TMDB emits literal JSON nulls). */
+        private fun text(obj: kotlinx.serialization.json.JsonObject, key: String): String? =
+            (obj[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
+
+        /** ROUND 186: a null-safe string-array read (`origin_country`). */
+        private fun stringList(obj: kotlinx.serialization.json.JsonObject, key: String): List<String> =
+            (obj[key] as? JsonArray)?.mapNotNull { element ->
+                (element as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
+            } ?: emptyList()
+
+        /** ROUND 186: a null-safe int-array read (`genre_ids`). */
+        private fun intList(obj: kotlinx.serialization.json.JsonObject, key: String): List<Int> =
+            (obj[key] as? JsonArray)?.mapNotNull { element ->
+                (element as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content?.toIntOrNull()
+            } ?: emptyList()
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -56,6 +93,11 @@ class TmdbApi(
         val backdropUrl: String?,
         val year: Int?,
         val rating: Double?,            // 0..10
+        // ROUND 186 (CHUNK 3 - the home data system): the list payloads' extra
+        // fields (additive defaults - the search rows never read them).
+        val genreIds: List<Int> = emptyList(),
+        val originalLanguage: String? = null,
+        val originCountries: List<String> = emptyList(),
     )
 
     /** The key guard — every call no-ops (empty) when unconfigured. */
@@ -83,8 +125,14 @@ class TmdbApi(
             }
         }.getOrNull()
 
-    /** Parses a TMDB results array into [TmdbItem]s (the shared shape). */
-    private fun parseItems(payload: String?): List<TmdbItem> {
+    /**
+     * Parses a TMDB results array into [TmdbItem]s (the shared shape).
+     *
+     * [defaultMediaType]: the `/movie/*` and `/tv/*` endpoints OMIT
+     * `media_type` - the callers name their list (ROUND 186; the historical
+     * default stays "movie").
+     */
+    private fun parseItems(payload: String?, defaultMediaType: String = "movie"): List<TmdbItem> {
         if (payload.isNullOrBlank()) return emptyList()
         return try {
             val results = json.parseToJsonElement(payload).jsonObject["results"]?.jsonArray
@@ -92,7 +140,7 @@ class TmdbApi(
             results.mapNotNull { element ->
                 val obj = element.jsonObject
                 val mediaType = obj["media_type"]?.jsonPrimitive?.content
-                    ?: "movie" // /movie/popular + /tv/popular omit media_type
+                    ?: defaultMediaType // /movie/popular + /tv/popular omit media_type
                 val id = obj["id"]?.jsonPrimitive?.content?.toIntOrNull() ?: return@mapNotNull null
                 val title = when (mediaType) {
                     "tv" -> obj["name"]?.jsonPrimitive?.content
@@ -100,8 +148,10 @@ class TmdbApi(
                     else -> obj["title"]?.jsonPrimitive?.content
                         ?: obj["original_title"]?.jsonPrimitive?.content
                 } ?: return@mapNotNull null
-                val posterPath = obj["poster_path"]?.jsonPrimitive?.content
-                val backdropPath = obj["backdrop_path"]?.jsonPrimitive?.content
+                // ROUND 186: the art paths read null-safe - a JSON null must
+                // never become ".../w342null" (a broken image URL).
+                val posterPath = text(obj, "poster_path")
+                val backdropPath = text(obj, "backdrop_path")
                 TmdbItem(
                     id = id,
                     mediaType = mediaType,
@@ -116,6 +166,9 @@ class TmdbApi(
                             ?: obj["first_air_date"]?.jsonPrimitive?.content,
                     ),
                     rating = obj["vote_average"]?.jsonPrimitive?.content?.toDoubleOrNull(),
+                    genreIds = intList(obj, "genre_ids"),
+                    originalLanguage = text(obj, "original_language"),
+                    originCountries = stringList(obj, "origin_country"),
                 )
             }
         } catch (e: Exception) {
@@ -226,6 +279,58 @@ class TmdbApi(
     suspend fun popularMovies(): List<TmdbItem> = withContext(Dispatchers.IO) {
         if (!configured()) return@withContext emptyList()
         parseItems(get("/movie/popular", "language" to "en-US", "page" to "1"))
+    }
+
+    /**
+     * ROUND 186 (CHUNK 3 - the home data system): the MOVIE-only trending
+     * list - the home's movies pool (the mixed `/trending/all/day` would need
+     * a client-side split). The list omits `media_type`, hence the default.
+     */
+    suspend fun trendingMovies(page: Int = 1): List<TmdbItem> = withContext(Dispatchers.IO) {
+        if (!configured()) return@withContext emptyList()
+        parseItems(
+            get("/trending/movie/day", "language" to "en-US", "page" to page.toString()),
+            defaultMediaType = "movie",
+        )
+    }
+
+    /** ROUND 186: the TV-only trending list - the home's series pools. */
+    suspend fun trendingTv(page: Int = 1): List<TmdbItem> = withContext(Dispatchers.IO) {
+        if (!configured()) return@withContext emptyList()
+        parseItems(
+            get("/trending/tv/day", "language" to "en-US", "page" to page.toString()),
+            defaultMediaType = "tv",
+        )
+    }
+
+    /**
+     * ROUND 186: the home's BY-ORIGIN TV discover - the Western series, the
+     * donghua, the Chinese and the Korean drama pools.
+     *
+     * @param originCountries TMDB's `|` = OR ("US|GB|CA|AU"), AND-combined
+     *   with the genre filters.
+     * @param withGenre e.g. [GENRE_ANIMATION] (the donghua pool).
+     * @param withoutGenre e.g. [GENRE_ANIMATION] (the drama pools exclude
+     *   the animation, which is its own home type).
+     */
+    suspend fun discoverTv(
+        originCountries: String? = null,
+        withGenre: Int? = null,
+        withoutGenre: Int? = null,
+        sortBy: String = "popularity.desc",
+        page: Int = 1,
+    ): List<TmdbItem> = withContext(Dispatchers.IO) {
+        if (!configured()) return@withContext emptyList()
+        val params = mutableListOf(
+            "language" to "en-US",
+            "include_adult" to "false",
+            "sort_by" to sortBy,
+            "page" to page.toString(),
+        )
+        if (!originCountries.isNullOrBlank()) params += "with_origin_country" to originCountries
+        if (withGenre != null) params += "with_genres" to withGenre.toString()
+        if (withoutGenre != null) params += "without_genres" to withoutGenre.toString()
+        parseItems(get("/discover/tv", *params.toTypedArray()), defaultMediaType = "tv")
     }
 
     /**

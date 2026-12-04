@@ -74,7 +74,6 @@ import com.confused.anikuta.core.designsystem.component.MoreListRow
 import com.confused.anikuta.core.designsystem.component.ScrollBlurOverlay
 import com.confused.anikuta.core.designsystem.component.SettingsIconTile
 import com.confused.anikuta.core.designsystem.theme.RobotoFamily
-import com.confused.anikuta.core.preferences.HomeAirsSource
 import com.confused.anikuta.core.preferences.HomePreferences
 import com.confused.anikuta.settings.search.SettingsHighlightTarget
 import com.confused.anikuta.settings.search.SettingsSearchEngine
@@ -121,6 +120,9 @@ fun SettingsScreen(
     onOpenNotifications: () -> Unit,
     onOpenPlayerSettings: () -> Unit,
     onOpenVideoCaching: () -> Unit,
+    // ROUND 186 (CHUNK 3): the Home page settings - the home data system's
+    // by-type / by-source picker + the airs today source.
+    onOpenHomePage: () -> Unit = {},
     // ROUND 134 (D-816): the Backup & restore page.
     onOpenBackupRestore: () -> Unit = {},
     // Round 143 (D-858): the torrent engine's settings.
@@ -183,6 +185,8 @@ fun SettingsScreen(
             // the Debug row moves up to its slot.
             // The handoff home rebuild's "Home feed" group sits between the
             // Player block and Torrent — the three anchors below shift by one.
+            // ROUND 186: that group is the "Home page" door now.
+            "home_page" to 6,
             "torrent" to 7,
             "permissions" to 8,
             "debug" to 9,
@@ -402,27 +406,27 @@ fun SettingsScreen(
                         // More → About & Updates, and the settings search's
                         // about.* entries still route there. ──
 
-                        // ── ROUND 151 (the design-handoff home rebuild): the
-                        // HOME FEED group — one row, the "Airs today" source
-                        // toggle cycling Library ↔ Global in place (the
-                        // subtitle shows the current value). ──
+                        // ── ROUND 186 (CHUNK 3): the HOME PAGE door - the data
+                        // system's Settings -> Home page -> Data subcategory
+                        // (the by-type / by-source picker) + the airs source
+                        // (the round-151 in-place cycle moved onto that page).
+                        // The subtitle names the live mode. ──
                         item {
-                            Column {
-                                SettingsSectionLabel("Home feed")
-                                val homePreferences = koinInject<HomePreferences>()
-                                val airsSource by homePreferences.airsSource.collectAsState()
-                                MoreListRow(
-                                    icon = Icons.Filled.Home,
-                                    title = "Airs today source",
-                                    subtitle = when (airsSource) {
-                                        HomeAirsSource.LIBRARY ->
-                                            "Library — episodes scheduled for your library"
-                                        HomeAirsSource.GLOBAL ->
-                                            "Global — AniList's airing schedule"
-                                    },
-                                    onClick = { homePreferences.cycleAirsSource() },
-                                )
-                            }
+                            val homePreferences = koinInject<HomePreferences>()
+                            val feedMode by homePreferences.feedModeFlow.collectAsState()
+                            HubSection(
+                                activeAnchor = highlightAnchor,
+                                label = "Home page",
+                                anchorId = "home_page",
+                                icon = Icons.Filled.Home,
+                                title = "Home page",
+                                subtitle = if (feedMode == HomePreferences.FEED_MODE_SOURCE) {
+                                    "Data by source, and the airs today source"
+                                } else {
+                                    "Data by type, and the airs today source"
+                                },
+                                onClick = onOpenHomePage,
+                            )
                         }
 
                         // ── Torrent (round 143, D-858) — the embedded torrent engine ──
@@ -710,6 +714,7 @@ private fun searchIconFor(page: SettingsSearchPage): ImageVector = when (page) {
     SettingsSearchPage.PROFILE -> Icons.Filled.Person
     SettingsSearchPage.TORRENT -> Icons.Filled.CloudSync
     SettingsSearchPage.PERMISSIONS -> Icons.Filled.Security
+    SettingsSearchPage.HOME_PAGE -> Icons.Filled.Home
 }
 
 @Composable

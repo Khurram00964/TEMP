@@ -141,16 +141,6 @@ class TvmazeApi(
      * excluded — /schedule/web covers them and is called for the same day).
      */
     suspend fun schedule(date: String): List<TvmazeShow> = withContext(Dispatchers.IO) {
-
-    /** ROUND 171: the single-show detail (the enrichment pass). */
-    suspend fun show(id: Int): TvmazeShow? = withContext(Dispatchers.IO) {
-        val payload = get("https://api.tvmaze.com/shows/$id") ?: return@withContext null
-        runCatching {
-            val obj = kotlinx.serialization.json.Json.parseToJsonElement(payload).jsonObject
-            parseShow(obj, embeddedNext = false)
-        }.getOrNull()
-    }
-
         // ROUND 165 (the empty-first-load fix): /schedule EXCLUDES the
         // web-only series — /schedule/web covers them; BOTH merge so the
         // default feed is complete.
@@ -177,6 +167,29 @@ class TvmazeApi(
         }
         shows
     }
+
+    /**
+     * ROUND 186 (CHUNK 3 - the home data system): the NETWORK lineup of ONE
+     * country for a date - a single call, deduped to one row per show. The
+     * home's "today's TV lineup" pool (the US network schedule only: the web
+     * schedule spans every country, which is not the Western-series pool).
+     * A failed or unparsable call yields an empty list (the caller logs it).
+     */
+    suspend fun scheduleForCountry(date: String, country: String = "US"): List<TvmazeShow> =
+        withContext(Dispatchers.IO) {
+            val payload = get("$BASE/schedule?date=$date&country=$country")
+                ?: return@withContext emptyList()
+            val episodes = runCatching { json.parseToJsonElement(payload).jsonArray }.getOrNull()
+                ?: return@withContext emptyList()
+            val seen = mutableSetOf<Int>()
+            episodes.mapNotNull { element ->
+                val obj = element.jsonObject
+                val show = (obj["_embedded"] as? JsonObject)?.get("show") as? JsonObject
+                    ?: return@mapNotNull null
+                val parsed = parseShow(show, embeddedNext = false) ?: return@mapNotNull null
+                if (seen.add(parsed.id)) parsed else null
+            }
+        }
 
     /** GET /shows/:id?embed=nextepisode — the detail/next-air read. */
     suspend fun show(id: Int): TvmazeShow? = withContext(Dispatchers.IO) {

@@ -91,6 +91,46 @@ class AniListApi(
     }
 
     /**
+     * ROUND 186 (CHUNK 3 - the home data system): the DONGHUA pool - Chinese
+     * animation via AniList's `countryOfOrigin: CN` filter, popularity
+     * ordered. KEYLESS, no new infrastructure (the single-country filter is
+     * public). The SAME [AniListAnime] shape as [fetchBrowseSection], so the
+     * home renders it through the one adapter.
+     *
+     * The query is the round-164/165 one verbatim - it switched the donghua
+     * feed correctly ON DEVICE then (release/1.1.103); graphql.anilist.co is
+     * unreachable from the dev machine, so the first device round of this
+     * build re-confirms it.
+     */
+    suspend fun fetchTrendingDonghua(
+        page: Int = 1,
+        perPage: Int = 20,
+    ): List<AniListAnime> = withContext(dispatchers.io) {
+        val query = """
+            {
+                Page(page: $page, perPage: $perPage) {
+                    media(type: ANIME, countryOfOrigin: CN, sort: POPULARITY_DESC) {
+                        id
+                        title { romaji english }
+                        coverImage { large extraLarge }
+                        bannerImage
+                        averageScore
+                        episodes
+                        seasonYear
+                        genres
+                        status
+                    }
+                }
+            }
+        """.trimIndent()
+
+        Logger.d("Anikuta:Core:AniList") { "fetchTrendingDonghua(page=$page)" }
+
+        val response = executeQuery(query)
+        json.decodeFromString<TrendingResponse>(response).data.Page.media
+    }
+
+    /**
      * ROUND 152: one page of a genre's most popular titles (the home's
      * suggestion-field cover pool + the genre browse grid). Same Media shape
      * as [fetchBrowseSection]; pageInfo.hasNextPage drives the grid's infinite

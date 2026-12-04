@@ -28,6 +28,13 @@ dependencies {
     // History ("See all") + Updates ("Schedule") keys directly.
     implementation(project(":feature:anime-history:api"))
     implementation(project(":feature:updates:api"))
+    // ROUND 186 (CHUNK 3 - the home data system): the home's provider layer
+    // (HomeFeedProvider) calls every data source - the by-type / by-source
+    // pools (the design: IMPROVEMENTS-TO-DO-2/11).
+    implementation(project(":core:tmdb"))
+    implementation(project(":core:tvmaze"))
+    implementation(project(":core:tracker-mal"))
+    implementation(project(":core:tracker-simkl"))
 
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.tooling.preview)

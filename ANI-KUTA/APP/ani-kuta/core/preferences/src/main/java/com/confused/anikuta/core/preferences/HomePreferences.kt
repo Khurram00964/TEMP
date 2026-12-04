@@ -44,6 +44,15 @@ class HomePreferences(
         private const val KEY_POPULAR_TAGS = "popular_tags_json"
         private const val KEY_POPULAR_TAGS_AT = "popular_tags_fetched_at"
 
+        // ROUND 186: the home data system's keys + the mode ids.
+        private const val KEY_FEED_MODE = "home_feed_mode"
+        private const val KEY_FEED_TYPES = "home_feed_types"
+        private const val KEY_FEED_SOURCES = "home_feed_sources"
+        const val FEED_MODE_TYPE = "type"
+        const val FEED_MODE_SOURCE = "source"
+        private const val DEFAULT_TYPE = "anime"
+        private const val DEFAULT_SOURCE = "anilist"
+
         /** The popular-tags cache TTL — 7 days, then a background refresh. */
         const val POPULAR_TAGS_TTL_MS = 7L * 24 * 60 * 60 * 1000
     }
@@ -92,6 +101,72 @@ class HomePreferences(
     fun setPopularTags(tags: List<String>) {
         store.putString(KEY_POPULAR_TAGS, tags.joinToString("\n"))
         store.putLong(KEY_POPULAR_TAGS_AT, System.currentTimeMillis())
+    }
+
+    // ── ROUND 186 (CHUNK 3): the HOME DATA SYSTEM - the mode + the selection ──
+    //
+    // Settings -> Home page -> Data. The user picks WHAT the home shows (the
+    // types) or WHERE it comes from (the sources):
+    // - `home_feed_mode`: "type" (the default) | "source".
+    // - `home_feed_types` / `home_feed_sources`: one delimited id set per
+    //   mode (the round-184 SearchPreferences pattern) - switching the mode
+    //   keeps each list's own selection.
+    // The ids are the core/content HomeType / HomeSource ids (this module is
+    // a leaf and never sees those enums - the callers resolve them).
+    //
+    // THE DEFAULT = anime via AniList (the historical home) - the upgrade is
+    // invisible until the user opts in. AT LEAST ONE stays selected per mode
+    // (an empty home is worse than a fallback - the round-164 rule).
+
+    /** The mode id: [FEED_MODE_TYPE] ("type") or [FEED_MODE_SOURCE] ("source"). */
+    fun getFeedMode(): String = store.getString(KEY_FEED_MODE, FEED_MODE_TYPE)
+
+    private val _feedMode = MutableStateFlow(getFeedMode())
+    val feedModeFlow: StateFlow<String> = _feedMode.asStateFlow()
+
+    fun setFeedMode(mode: String) {
+        val safe = if (mode == FEED_MODE_SOURCE) FEED_MODE_SOURCE else FEED_MODE_TYPE
+        store.putString(KEY_FEED_MODE, safe)
+        _feedMode.value = safe
+    }
+
+    /** The selected ids of [modeId] (blank entries dropped; never null). */
+    fun getFeedSelection(modeId: String): Set<String> = rawSelection(modeId)
+
+    private val _selectedTypes = MutableStateFlow(rawSelection(FEED_MODE_TYPE))
+    private val _selectedSources = MutableStateFlow(rawSelection(FEED_MODE_SOURCE))
+    val selectedTypesFlow: StateFlow<Set<String>> = _selectedTypes.asStateFlow()
+    val selectedSourcesFlow: StateFlow<Set<String>> = _selectedSources.asStateFlow()
+
+    /**
+     * Toggles one id of [modeId]'s selection. Returns the selection AFTER the
+     * call (unchanged when the at-least-one guard refused the toggle).
+     */
+    fun updateFeedSelection(modeId: String, id: String, selected: Boolean): Set<String> {
+        val current = rawSelection(modeId)
+        val next = if (selected) current + id else {
+            // The guard: the LAST selected item refuses OFF.
+            if (current.size <= 1 && id in current) return current
+            current - id
+        }
+        writeSelection(modeId, next)
+        return next
+    }
+
+    private fun rawSelection(modeId: String): Set<String> {
+        val key = if (modeId == FEED_MODE_SOURCE) KEY_FEED_SOURCES else KEY_FEED_TYPES
+        val fallback = if (modeId == FEED_MODE_SOURCE) DEFAULT_SOURCE else DEFAULT_TYPE
+        val raw = store.getString(key, fallback)
+        val parsed = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        // Never empty - an empty home is worse than a fallback.
+        return parsed.ifEmpty { setOf(fallback) }
+    }
+
+    private fun writeSelection(modeId: String, ids: Set<String>) {
+        val safe = ids.ifEmpty { setOf(if (modeId == FEED_MODE_SOURCE) DEFAULT_SOURCE else DEFAULT_TYPE) }
+        val key = if (modeId == FEED_MODE_SOURCE) KEY_FEED_SOURCES else KEY_FEED_TYPES
+        store.putString(key, safe.joinToString(","))
+        if (modeId == FEED_MODE_SOURCE) _selectedSources.value = safe else _selectedTypes.value = safe
     }
 }
 

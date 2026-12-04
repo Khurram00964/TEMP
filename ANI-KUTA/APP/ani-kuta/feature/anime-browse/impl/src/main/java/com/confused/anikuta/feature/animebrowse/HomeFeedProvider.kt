@@ -1,0 +1,234 @@
+package com.confused.anikuta.feature.animebrowse
+
+import com.confused.anikuta.core.anilist.api.AniListApi
+import com.confused.anikuta.core.anilist.model.AnimeTitle
+import com.confused.anikuta.core.anilist.model.AniListAnime
+import com.confused.anikuta.core.anilist.model.CoverImage
+import com.confused.anikuta.core.common.Logger
+import com.confused.anikuta.core.content.home.HomeCard
+import com.confused.anikuta.core.content.home.HomeFeed
+import com.confused.anikuta.core.content.home.HomeSource
+import com.confused.anikuta.core.content.home.HomeType
+import com.confused.anikuta.core.tmdb.TmdbApi
+import com.confused.anikuta.core.trackermal.MalAnime
+import com.confused.anikuta.core.trackermal.MalTracker
+import com.confused.anikuta.core.trackersimkl.SimklMediaItem
+import com.confused.anikuta.core.trackersimkl.SimklTracker
+import com.confused.anikuta.core.tvmaze.TvmazeApi
+import com.confused.anikuta.core.tvmaze.TvmazeApi.TvmazeShow
+import kotlin.math.roundToInt
+
+private const val TAG = "Anikuta:Feature:HomeFeed"
+
+/** The home pool's row count (one page; the hero + the rail + the field draw from it). */
+private const val POOL_SIZE = 20
+
+/**
+ * ROUND 186 (CHUNK 3 - the home data system): THE PROVIDER LAYER - one
+ * [HomeFeed] resolved into [HomeCard]s. Every provider's row is mapped to
+ * the neutral card with its ORIGIN and its score NORMALIZED to 0..100
+ * (AniList as-is; the 0..10 ratings x 10 - the search page's convention).
+ *
+ * The provider mapping lives in ONE place (HomeFeedPlanner, core/content);
+ * this class is the "call the endpoint" half. Every function THROWS on a
+ * real failure (the caller isolates + logs per pool) and returns an empty
+ * list only when the provider genuinely has nothing.
+ */
+class HomeFeedProvider(
+    private val anilistApi: AniListApi,
+    private val tmdbApi: TmdbApi,
+    private val tvmazeApi: TvmazeApi,
+    private val malTracker: MalTracker,
+    private val simklTracker: SimklTracker,
+) {
+
+    /** Resolves [feed]; [today] is the local yyyy-MM-dd (the lineup pool's date). */
+    suspend fun fetch(feed: HomeFeed, today: String): List<HomeCard> = when (feed) {
+        HomeFeed.ANILIST_TRENDING ->
+            anilistApi.fetchBrowseSection("TRENDING_DESC", perPage = POOL_SIZE)
+                .map { it.toHomeCard(HomeType.ANIME) }
+
+        HomeFeed.ANILIST_DONGHUA ->
+            anilistApi.fetchTrendingDonghua(perPage = POOL_SIZE)
+                .map { it.toHomeCard(HomeType.DONGHUA) }
+
+        HomeFeed.MAL_TOP ->
+            malTracker.topAnimeForUi(limit = POOL_SIZE).map { it.toHomeCard() }
+
+        HomeFeed.TMDB_TRENDING_ALL ->
+            tmdbApi.trending().map { it.toHomeCard(typeFor(it)) }
+
+        HomeFeed.TMDB_TRENDING_MOVIES ->
+            tmdbApi.trendingMovies()
+                // The fallback chain (the round-164 rule): a thin trending list
+                // falls back to the all-time popular shelf.
+                .ifEmpty { tmdbApi.popularMovies() }
+                .filter { it.mediaType == "movie" }
+                .map { it.toHomeCard(HomeType.MOVIES) }
+
+        HomeFeed.TMDB_WESTERN_TV -> westernTv()
+
+        HomeFeed.TMDB_DONGHUA_TV ->
+            tmdbApi.discoverTv(originCountries = "CN", withGenre = TmdbApi.GENRE_ANIMATION)
+                .map { it.toHomeCard(HomeType.DONGHUA) }
+
+        HomeFeed.TMDB_CN_DRAMA ->
+            tmdbApi.discoverTv(originCountries = "CN", withoutGenre = TmdbApi.GENRE_ANIMATION)
+                .map { it.toHomeCard(HomeType.CHINESE_DRAMA) }
+
+        HomeFeed.TMDB_KR_DRAMA ->
+            tmdbApi.discoverTv(originCountries = "KR", withoutGenre = TmdbApi.GENRE_ANIMATION)
+                .map { it.toHomeCard(HomeType.KOREAN_DRAMA) }
+
+        HomeFeed.TVMAZE_SCHEDULE ->
+            // Today's lineup, the best-rated shows first (the unscored sink).
+            tvmazeApi.scheduleForCountry(today)
+                .map { it.toHomeCard() }
+                .sortedByDescending { it.score ?: -1 }
+
+        HomeFeed.SIMKL_TRENDING_ALL ->
+            simkl("movies", HomeType.MOVIES) + simkl("tv", HomeType.WESTERN_SERIES)
+
+        HomeFeed.SIMKL_TRENDING_MOVIES -> simkl("movies", HomeType.MOVIES)
+
+        HomeFeed.SIMKL_TRENDING_TV -> simkl("tv", HomeType.WESTERN_SERIES)
+    }
+
+    /**
+     * The Western-series pool: the TV trending list filtered to the Western
+     * origins; a THIN result (under [WESTERN_MIN_TRENDING]) falls back to the
+     * by-origin discover list. Western animation is INCLUDED (donghua is its
+     * own type - Avatar is not evicted from "series").
+     */
+    private suspend fun westernTv(): List<HomeCard> {
+        val trending = tmdbApi.trendingTv()
+            .filter { item -> item.originCountries.any { it in WESTERN_ORIGINS } }
+            .map { it.toHomeCard(HomeType.WESTERN_SERIES) }
+        if (trending.size >= WESTERN_MIN_TRENDING) return trending
+        val discovered = tmdbApi.discoverTv(originCountries = WESTERN_ORIGINS.joinToString("|"))
+            .map { it.toHomeCard(HomeType.WESTERN_SERIES) }
+        if (discovered.isEmpty()) return trending
+        if (trending.isEmpty()) return discovered
+        // Both exist: the trending leads, the discover fills the tail (deduped by identity).
+        val seen = trending.mapTo(HashSet()) { it.identity }
+        return trending + discovered.filter { seen.add(it.identity) }
+    }
+
+    private suspend fun simkl(kind: String, type: HomeType): List<HomeCard> =
+        simklTracker.trendingItems(kind).mapNotNull { it.toHomeCardOrNull(type) }
+}
+
+private const val WESTERN_MIN_TRENDING = 5
+private val WESTERN_ORIGINS = setOf("US", "GB", "CA", "AU")
+
+// ── The row mappers (provider model -> HomeCard) ────────────────────────────
+
+private fun AniListAnime.toHomeCard(type: HomeType): HomeCard = HomeCard(
+    key = "${HomeSource.ANILIST.id}:${type.id}:$id",
+    source = HomeSource.ANILIST,
+    type = type,
+    remoteId = id,
+    title = displayName,
+    coverUrl = coverUrl,
+    bannerUrl = bannerImage,
+    year = seasonYear,
+    score = averageScore,
+    genres = genres.orEmpty(),
+)
+
+/** The mixed TMDB trending list names its own type per row (BY_SOURCE). */
+private fun typeFor(item: TmdbApi.TmdbItem): HomeType {
+    if (item.mediaType == "movie") return HomeType.MOVIES
+    val animation = TmdbApi.GENRE_ANIMATION in item.genreIds
+    return when (item.originalLanguage?.lowercase()) {
+        "ko" -> HomeType.KOREAN_DRAMA
+        "zh", "cn" -> if (animation) HomeType.DONGHUA else HomeType.CHINESE_DRAMA
+        "ja" -> if (animation) HomeType.ANIME else HomeType.WESTERN_SERIES
+        else -> HomeType.WESTERN_SERIES
+    }
+}
+
+private fun TmdbApi.TmdbItem.toHomeCard(type: HomeType): HomeCard = HomeCard(
+    key = "${HomeSource.TMDB.id}:${type.id}:$id",
+    source = HomeSource.TMDB,
+    type = type,
+    remoteId = id,
+    tmdbIsMovie = mediaType == "movie",
+    title = title,
+    coverUrl = posterUrl,
+    bannerUrl = backdropUrl,
+    year = year,
+    score = rating?.let { (it * 10).roundToInt() },
+    genres = genreIds.mapNotNull { TmdbApi.GENRE_NAMES[it] },
+    overview = overview,
+)
+
+private fun MalAnime.toHomeCard(): HomeCard = HomeCard(
+    key = "${HomeSource.MAL.id}:${HomeType.ANIME.id}:$id",
+    source = HomeSource.MAL,
+    type = HomeType.ANIME,
+    remoteId = id,
+    title = title ?: "Unknown",
+    coverUrl = main_picture?.large ?: main_picture?.medium,
+    year = start_season?.year,
+    score = mean?.let { (it * 10).roundToInt() },
+)
+
+private fun TvmazeShow.toHomeCard(): HomeCard = HomeCard(
+    key = "${HomeSource.TVMAZE.id}:${HomeType.WESTERN_SERIES.id}:$id",
+    source = HomeSource.TVMAZE,
+    type = HomeType.WESTERN_SERIES,
+    remoteId = id,
+    title = title,
+    coverUrl = posterUrl,
+    year = year,
+    score = rating?.let { (it * 10).roundToInt() },
+    genres = genres,
+    overview = overview,
+)
+
+/** The search page's LIVE-VERIFIED Simkl mapping (ids.simkl_id / the poster path). */
+private fun SimklMediaItem.toHomeCardOrNull(type: HomeType): HomeCard? {
+    val id = (ids?.simkl_id ?: ids?.simkl ?: simkl_id)?.toInt() ?: return null
+    val name = title?.takeIf { it.isNotBlank() } ?: return null
+    return HomeCard(
+        key = "${HomeSource.SIMKL.id}:${type.id}:$id",
+        source = HomeSource.SIMKL,
+        type = type,
+        remoteId = id,
+        title = name,
+        coverUrl = poster?.let { "https://simkl.in/posters/${it}_m.jpg" } ?: poster_url,
+        year = year ?: release_date?.takeIf { it.length >= 4 }?.substring(0, 4)?.toIntOrNull(),
+        score = ratings?.simkl?.rating?.let { (it * 10).roundToInt() },
+        overview = overview,
+    )
+}
+
+// ── The render adapter (HomeCard -> the home composables' model) ────────────
+
+/**
+ * The card as the home composables' model. The id is the details page's
+ * packed id (the search page's path for every non-AniList source) - so the
+ * hero, the rail, the field and the chips stay UNTOUCHED and a tap lands on
+ * the right details page. An AniList card keeps its positive id (the home's
+ * default path is byte-identical).
+ */
+fun HomeCard.toAniListAnime(): AniListAnime = AniListAnime(
+    id = packedAnimeId,
+    title = AnimeTitle(romaji = title, english = title),
+    coverImage = CoverImage(large = coverUrl, extraLarge = coverUrl),
+    averageScore = score,
+    description = overview,
+    bannerImage = bannerUrl,
+    genres = genres,
+    seasonYear = year,
+)
+
+/** A pool fetch's one-line trace (the caller logs it per pool). */
+internal fun logPoolResult(feed: HomeFeed, count: Int) {
+    if (count == 0) {
+        Logger.w(TAG) { "${feed.name}: 0 rows - the provider returned nothing" }
+    } else {
+        Logger.i(TAG) { "${feed.name}: $count rows" }
+    }
+}
