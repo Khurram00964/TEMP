@@ -165,6 +165,15 @@ private val AirsRowShape = RoundedCornerShape(14.dp)
 /** ROUND 152: the always-on mood chip — "Surprise me" is the ACTIVE chip on entry. */
 private const val MOOD_SURPRISE = "Surprise me"
 
+/**
+ * ROUND 186: the PRELOAD CAPS. The multi-pool feed can carry 100+ cards;
+ * the preloader used to enqueue every URL at once. The anime-only home sits
+ * under both caps (5 hero slides, 20 rail posters), so its behaviour is
+ * unchanged; a wider feed loads the rest as the carousel / the rail approach.
+ */
+private const val HERO_PRELOAD = 10
+private const val RAIL_PRELOAD = 24
+
 // ── Motion constants (Hero.tsx) ──────────────────────────────────────────────
 
 /** The hero auto-advance cycle (5.5s) + the hold-off after ANY manual touch. */
@@ -255,8 +264,9 @@ fun HomeScreen(
     val showSuggested = if (catalogFeeds != null) fieldCovers.isNotEmpty() else true
 
     val heroSlides = remember(trending) { trending.take(HomeViewModel.HERO_COUNT) }
+    // distinctBy: the rail's item keys are the card ids - unique by construction.
     val trendingRanked = remember(trending) {
-        trending.mapIndexed { index, anime -> index + 1 to anime }
+        trending.distinctBy { it.id }.mapIndexed { index, anime -> index + 1 to anime }
     }
 
     // DB-7: provide debug context for the Current Screen tab.
@@ -398,11 +408,15 @@ fun HomeScreen(
                     // 152's field covers at the EXACT tile size (the pool is
                     // hoisted to the VM, so re-entry composes instantly). ──
                     SectionPreloader(
-                        urls = heroSlides.map { it.coverUrl },
+                        urls = heroSlides.take(HERO_PRELOAD).map { it.coverUrl },
                         width = 340.dp,
                         height = 454.dp,
                     )
-                    SectionPreloader(urls = trending.map { it.coverUrl }, width = 104.dp, height = 156.dp)
+                    SectionPreloader(
+                        urls = trending.take(RAIL_PRELOAD).map { it.coverUrl },
+                        width = 104.dp,
+                        height = 156.dp,
+                    )
                     SectionPreloader(urls = continueWatching.map { it.artUrl }, width = 188.dp, height = 106.dp)
                     SectionPreloader(urls = airsToday.map { it.thumbUrl }, width = 48.dp, height = 68.dp)
                     if (showSuggested) {
@@ -2021,12 +2035,16 @@ private fun HomeTrendingRail(
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(ranked.size) { index ->
+            // ROUND 186: keyed by the card's identity + the animated placement
+            // (the airs rows' pattern) - a multi-source refresh can reorder the
+            // ranking; the cards glide into place instead of snapping.
+            items(ranked.size, key = { index -> ranked[index].second.id }) { index ->
                 val (rank, anime) = ranked[index]
                 HomePosterCard(
                     anime = anime,
                     rank = rank,
                     onClick = { onOpen(anime) },
+                    modifier = Modifier.animateItem(),
                 )
             }
         }
@@ -2043,9 +2061,10 @@ private fun HomePosterCard(
     anime: AniListAnime,
     rank: Int?,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .width(104.dp)
             .clickable(onClick = onClick),
     ) {

@@ -409,7 +409,8 @@ class HomeViewModel(
         }
         if (_state.value is HomeState.Loading && !anyContentLoaded()) {
             _state.value = HomeState.Error(error ?: "Failed to load")
-        } else {
+        } else if (_trending.value.isEmpty()) {
+            // Only an EMPTY feed shows the notice (a served stale cache is not a failure).
             _feedNotice.value = error?.let { "Couldn't load your feed - $it" }
         }
     }
@@ -442,14 +443,22 @@ class HomeViewModel(
                 val key = feed.cacheKey(today)
                 val entry = dataCacheRepository.getBrowseCache(key)
                 val cards = HomeCardCodec.decode(entry?.dataJson)
-                if (!force && entry != null && cards.isNotEmpty() && !entry.isExpired) {
+                if (!force && entry != null && cards.isNotEmpty()) {
+                    // Serve the cache even when EXPIRED - the single-pool home's
+                    // rule: a stale feed beats a blank one. An expired pool
+                    // joins the refresh below; a FAILED refresh leaves these
+                    // cards on screen (the pool is only overwritten on success).
                     Logger.i(TAG) { "${feed.name}: ${cards.size} rows from cache" }
                     pools[feed] = HomePool(feed, cards)
+                    if (entry.isExpired) stale += feed
                 } else {
                     stale += feed
                 }
             }
         }
+        // Captured BEFORE the plan is published: true only when the cards on
+        // screen already belong to THIS plan (a failed refresh keeps them).
+        val alreadyServing = _catalogFeeds.value == plan.feeds && _trending.value.isNotEmpty()
         _catalogFeeds.value = plan.feeds
         if (pools.isNotEmpty()) applyPools(plan, pools.values.toList(), emptyList())
 
@@ -479,6 +488,18 @@ class HomeViewModel(
                         failures += "${feed.source.label} (${e.message ?: "failed"})"
                     },
                 )
+            }
+            // A failed REFRESH never blanks a working feed: nothing came back,
+            // but the screen already serves this plan's cards - keep them and
+            // say what failed (a NEW plan that fails still clears + explains).
+            if (pools.isEmpty() && failures.isNotEmpty() && alreadyServing) {
+                Logger.w(TAG) { "the refresh kept the served feed - ${failures.size} pools failed" }
+                AppToast.show(
+                    "Some sources didn't load: ${failures.joinToString(", ")}",
+                    AppToastTone.NEUTRAL,
+                    durationMillis = 3600L,
+                )
+                return
             }
             applyPools(plan, pools.values.toList(), failures)
         } finally {

@@ -117,7 +117,7 @@ HomePool(source, type, cards, ranking: List<HomeCard> = the provider's own order
 | Suggested field | a random sample across ALL pools (the field follows the selection — no stale covers, spec H-3); re-derives on the selection change | unchanged |
 | Mood / genre chips | AS BUILT: with an AniList pool present the home's own seven chips come first (the anime-only home keeps exactly its seven), then the OTHER providers' labels by frequency (the aliases merged: Science Fiction → Sci-Fi, Thriller → Suspense; "TV Movie" dropped). With NO AniList pool the chips are purely the data's genres by frequency. A chip filters the merged feed locally (the round-152 behaviour — no extra fetch) | unchanged |
 | Popular tags | AniList-only data (tags do not exist elsewhere) — the index page stays AniList's in this release | unchanged |
-| All-genres page | ⚠ NOT YET MERGED: the index (HomeGenresKey) still lists AniList's genres + tags only. On the multi-pool feed the home's chips already carry the merged vocabulary; the merged INDEX + the non-AniList genre grids are the named follow-up 3B-2 | unchanged |
+| All-genres page | AS BUILT (3B-2): on the multi-pool feed "All genres" opens the MERGED index - the AniList tiles only while an AniList pool is in the plan, + "From your sources" (the other providers' labels; only the pools that can SERVE a genre - AniList, TMDB - contribute, so a tile never opens nothing), + the AniList tags while AniList is present. A source tile opens that genre ACROSS the pools (paged where the provider pages) | unchanged |
 
 **Missing-data law ("missing = hidden, never silently empty") — AS BUILT:**
 - A section with zero cards after every pool contributed → the section is HIDDEN (no empty head, no blank rail, no demo covers).
@@ -150,8 +150,8 @@ HomePool(source, type, cards, ranking: List<HomeCard> = the provider's own order
 |-------|-------|--------|
 | **3A** | The model + the planner + the merge engine + the 28-test lock file (`HomeFeedEngineTest`, riding `db-tests.yml`) + the provider layer + the Home page settings screen | built |
 | **3B** | The home wiring: the plan collector, the two paths, the merged chips, the pooled field, the source-aware see-all, missing = hidden, the honest notices | built |
-| **3B-2** | The all-genres INDEX on the multi-pool feed (the merged vocabulary + the non-AniList genre grids) | next |
-| **3C** | The animations audit + the device checklist | next |
+| **3B-2** | The all-genres INDEX on the multi-pool feed: `HomePoolsGenresKey` (the AniList tiles while AniList is in the plan + a "From your sources" group read from the per-pool caches) and `HomePoolGenreKey` (one genre ACROSS the pools - AniList by genre / donghua by genre, TMDB discover by genre with each pool's origin kept) | built (gate #4) |
+| **3C** | The audit (the preload caps, the failed-refresh guard, the rail's animated placement) + the device checklist (§10) | built (gate #5) |
 
 - 3A and 3B ship in ONE release: a settings screen whose switches do nothing yet is a dead switch — never shipped alone.
 - Schema: v8 → v8 (no DB migration in any phase — the browse cache rows are generic key/JSON).
@@ -163,6 +163,8 @@ HomePool(source, type, cards, ranking: List<HomeCard> = the provider's own order
 | #1 (3A) | `54ee670c` | 🔴 build + tests | (1) Kotlin NESTS block comments — a `` `/movie/*` `` inside a KDoc swallowed the rest of `TmdbApi`'s companion ("Missing '}'" / "Unclosed comment"); (2) two test assertions indexed a pool instead of its cards. Both fixed; a trap scanner (nested comment openers, brace depth, unterminated strings) now runs over every touched file before a push |
 | #2 (3B) | `8d58c513` | 🔴 build + tests (further along: the test sources compiled, 28 ran / 3 failed) | (1) `:core:tracker-api` missing from the browse module's classpath (the trackers' `BaseTracker` supertype); (2) the missing `HomeFeedPlanner` import; (3) three wrong TEST expectations — the rail's round-robin order, the ranked tail, the packed-id decode applied to an AniList id. The engine was right each time |
 | #3 (3B) | `4ba78dc9` | 🟢 build + 28/28 tests | the release commit base (v1.1.122) |
+| #4 (3B-2) | `91f28158` | see the round record | the merged index |
+| #5 (3C) | see the round record | see the round record | the audit fixes |
 
 ## 9. Open defaults (chosen, reversible)
 
@@ -171,3 +173,54 @@ HomePool(source, type, cards, ranking: List<HomeCard> = the provider's own order
 3. TVmaze's pool is TODAY'S TV LINEUP — the US network schedule (`/schedule?country=US`), the best-rated shows first (the index is ID-ordered and cannot be ranked honestly — the live check). It is selectable in BY_SOURCE and is a Western-series feed in BY_TYPE.
 4. Simkl needs a link before it contributes; the row says so.
 5. The cross-source score normalization stays deferred (the user's order).
+
+## 10. THE DEVICE CHECKLIST (the logical user flow - v1.1.123 and up)
+
+> Written for the build that carries 3A + 3B + 3B-2 + the audit fixes.
+> The confirmed-working items are not re-listed (the standing rule).
+
+### A. The invisible upgrade
+
+- [ ] **A1.** Install over the previous version: the home is EXACTLY as before - the same 5-slide hero, the same "Trending this week" rail, the same 7 mood chips, the same suggested field. *Expected: nothing visible changes.*
+- [ ] **A2.** Pull to refresh on that home: the feed refreshes in place, the spinner shows and hides.
+
+### B. Settings -> Home page -> Data
+
+- [ ] **B1.** Settings: the **Home page** row sits where "Airs today source" was; the subtitle reads "Data by type, and the airs today source".
+- [ ] **B2.** Tap it: the Home page opens on the **Data** card - "What the home shows", the **By type / By source** switch (By type selected), then six rows: Anime (selected), Movies, Western series, Donghua, Chinese dramas, Korean dramas.
+- [ ] **B3.** Tap **Movies**: the row's border + tint animate in, the check springs in, one light haptic. *Expected: no navigation, no reload - the row simply becomes selected.*
+- [ ] **B4.** Uncheck everything until only one row is selected, then tap that last one: it STAYS selected and a toast reads "At least one stays on."
+- [ ] **B5.** Switch to **By source**: the list cross-fades to five rows with the real logos (AniList, TMDB, TVmaze, MAL, Simkl). *Expected: the By type selection is untouched when you switch back.*
+- [ ] **B6.** In By source, tap **Simkl** while it is not linked: the row selects and dims, stating "Simkl is not linked - link it under More - Trackers"; the same line appears under the list.
+- [ ] **B7.** Switch TMDB OFF under Settings -> Appearance -> Search page -> Data sources, then return: the TMDB row (and Movies / the drama types, in By type) dim with "TMDB is off in Search settings"; the "Open Search settings" link jumps to that page.
+- [ ] **B8.** The **Airs today** card below: Library / Global behave as before (the choice applies to the home's timeline).
+- [ ] **B9.** The settings search: typing "korean", "donghua", "home" or "airs" lands on this page and pulses the Data / the Airs card.
+- [ ] **B10.** The back gesture pops the page; re-entering shows the saved selection.
+
+### C. The home on several types
+
+- [ ] **C1.** Select Anime + Movies, go back to the home: the hero carries **10 slides** (5 AniList + 5 movies) ordered by rating; the rail continues the ranking; the layout is unchanged.
+- [ ] **C2.** Tap a MOVIE card (hero, rail, or the suggested field): the details page is THAT movie (TMDB) - never the search page.
+- [ ] **C3.** The mood chips: the original seven, then up to three TMDB labels (e.g. Drama, Suspense, Sci-Fi). Tap "Comedy": the rail filters the merged feed; tap again: the rail hides.
+- [ ] **C4.** The rail's **See all**: a catalog titled "Trending" with the merged pools; scroll near the end: more pages load (a failing page shows "Couldn't load more" + Retry, never a spin).
+- [ ] **C5.** **All genres**: the merged index - "Genres" (the AniList tiles), "From your sources" (the TMDB labels), "Popular tags". Tap "Crime": a grid of crime titles across the pools; tap an AniList genre: the AniList grid as before.
+- [ ] **C6.** Add **Western series** and **Donghua**: each loads its pools; the hero grows (5 per pool), the rail interleaves the pools by rank, the suggested field mixes the covers.
+- [ ] **C7.** Add **Korean dramas** / **Chinese dramas**: the pools load (they are TMDB-only); the drama rows show no animation titles mixed in.
+- [ ] **C8.** Leave the home and return: the feed is already there (no reload); pull to refresh re-fetches every pool.
+
+### D. By source
+
+- [ ] **D1.** By source: AniList + MAL + TVmaze: the home mixes the three; a TVmaze card opens the TVmaze details; the MAL cards show their scores.
+
+### E. The honesty paths
+
+- [ ] **E1.** Airplane mode, then pull to refresh on a multi-source home: the feed STAYS on screen and a toast names the sources that did not load. *(v1.1.123 and up - v1.1.122 blanks the feed here.)*
+- [ ] **E2.** Airplane mode + a FRESH install (no cache): the full-screen error names the sources; Retry works once online.
+- [ ] **E3.** With only a blocked type selected (e.g. Korean dramas with TMDB off): the home's feed section is replaced by a quiet notice with the reason + Retry; the top bar stays; the continue-watching and airs rails still show.
+- [ ] **E4.** Switch a source off while its cards are on screen: the home re-derives immediately when you return - no stale cards, no stale suggested covers.
+
+### F. Not in this build (named follow-ups)
+
+- The TVmaze AIRS rows for the series types (the airs timeline stays the anime-centric one).
+- The cross-source score NORMALIZATION (deferred by the user).
+- Bangumi; the movie download button (their own design passes).
