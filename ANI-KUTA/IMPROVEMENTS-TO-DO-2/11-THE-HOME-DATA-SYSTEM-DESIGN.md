@@ -161,7 +161,8 @@ HomePool(source, type, cards, ranking: List<HomeCard> = the provider's own order
 | Gate | Commit | Result | Causes |
 |------|--------|--------|--------|
 | #1 (3A) | `54ee670c` | 🔴 build + tests | (1) Kotlin NESTS block comments — a `` `/movie/*` `` inside a KDoc swallowed the rest of `TmdbApi`'s companion ("Missing '}'" / "Unclosed comment"); (2) two test assertions indexed a pool instead of its cards. Both fixed; a trap scanner (nested comment openers, brace depth, unterminated strings) now runs over every touched file before a push |
-| #2 (3B) | `8d58c513` | see the round record | — |
+| #2 (3B) | `8d58c513` | 🔴 build + tests (further along: the test sources compiled, 28 ran / 3 failed) | (1) `:core:tracker-api` missing from the browse module's classpath (the trackers' `BaseTracker` supertype); (2) the missing `HomeFeedPlanner` import; (3) three wrong TEST expectations — the rail's round-robin order, the ranked tail, the packed-id decode applied to an AniList id. The engine was right each time |
+| #3 (3B) | `4ba78dc9` | 🟢 build + 28/28 tests | the release commit base (v1.1.122) |
 
 ## 9. Open defaults (chosen, reversible)
 

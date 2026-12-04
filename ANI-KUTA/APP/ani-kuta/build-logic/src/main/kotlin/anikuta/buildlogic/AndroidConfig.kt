@@ -544,8 +544,31 @@ object AndroidConfig {
     // duplicate; the DB row is repaired if it was missing the file).
     // Also: SubtitleEngine.guessExtension gained .ttml (MPV detects external
     // sub formats by extension).
-    const val versionCode = 10221
-    const val versionName = "1.1.121"
+    const val versionCode = 10222
+    const val versionName = "1.1.122"
+    // ROUND 186 (v1.1.122): CHUNK 3 — THE HOME DATA SYSTEM (the user's order:
+    // the Settings Home page -> Data subcategory with the SOURCE-or-TYPE
+    // picker; the types = anime/movies/Western series/donghua/Chinese dramas/
+    // Korean dramas; the hero scales 5 per source by rating; the merges; the
+    // layout unchanged). The design: IMPROVEMENTS-TO-DO-2/11.
+    // - core/content/home: the source-neutral HomeCard + the HomeFeedPlanner
+    //   (the per-type / per-source provider mapping) + the HomeFeedMerge (the
+    //   hero, the rail round-robin, the dedupe, the field sample, the chip
+    //   vocabulary) + the HomeCardCodec — pure Kotlin, 28 lock tests on CI.
+    // - ONE AniList pool (the default anime-only home) = the untouched path,
+    //   byte-identical; two or more pools = per-pool 6h cache, parallel
+    //   failure-isolated fetches, the merge, "missing = hidden", the honest
+    //   notices (the inline card where the hero was + the sources toast).
+    // - Settings -> Home page: the by-type / by-source picker in the approved
+    //   list format (animated) + the airs source (moved off the hub); the
+    //   blocked items state WHY; the settings-search entries.
+    // - The provider layer (AniList donghua, TMDB trending-by-type + the
+    //   by-origin discover, MAL popular, TVmaze's lineup, Simkl trending) and
+    //   the source-aware see-all catalog (HomeCatalogKey.feeds).
+    // - The hero/rail/field/chips taps needed NO routing change (the packed
+    //   ids already ride AnimeDetailsKey.AniList).
+    // NOT in this release: the merged all-genres index on the multi-pool feed
+    // (3B-2) and the TVmaze airs rows (their own design pass).
     // ROUND 185 (v1.1.121): CHUNK 4 — THE ENRICHMENT PHASE 2 (the user's
     // order: "all the necessary fields of the specific data source provider
     // fetched and shown on the details page properly... if something is
