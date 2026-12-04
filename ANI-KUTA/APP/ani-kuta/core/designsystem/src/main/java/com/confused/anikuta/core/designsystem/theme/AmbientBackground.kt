@@ -20,7 +20,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.util.LruCache
 import coil3.imageLoader
 import com.confused.anikuta.core.common.Logger
 import com.confused.anikuta.core.designsystem.color.CoverColorExtractor
@@ -234,20 +233,30 @@ private const val AMBIENT_TAG = "Anikuta:Core:DesignSystem:Ambient"
 private const val BIND_SAMPLE = 6
 private const val EXTRACT_TIMEOUT_MS = 4_000L
 
-/** url -> ARGB. A null value is not cacheable in an LruCache, so failures use the sentinel. */
-private val ambientColorCache = LruCache<String, Int>(64)
-private val AMBIENT_FAILED = Int.MIN_VALUE
+/** The extraction memo (url -> ARGB) - scrolling a grid never re-extracts. */
+// url -> ARGB (an access-ordered map capped at CACHE_MAX; a failure is the
+// sentinel AMBIENT_FAILED - alpha 1 is never a valid accent).
+private const val CACHE_MAX = 64
+private val AMBIENT_FAILED = 1
+private val ambientColorCache = LinkedHashMap<String, Int>(16, 0.75f, true)
 private val ambientExtractMutex = Mutex()
 
 private suspend fun ambientExtract(context: android.content.Context, url: String): Color? {
-    val cached = ambientExtractMutex.withLock { ambientColorCache.get(url) }
+    val cached = ambientExtractMutex.withLock { ambientColorCache[url] }
     if (cached != null) {
         return if (cached == AMBIENT_FAILED) null else Color(cached.toLong() and 0xFFFFFFFFL)
     }
-    val argb = withTimeoutOrNull(EXTRACT_TIMEOUT_MS) {
+    val argb: Int? = withTimeoutOrNull(EXTRACT_TIMEOUT_MS) {
         CoverColorExtractor(context, context.imageLoader).extract(url)
     }
-    ambientExtractMutex.withLock { ambientColorCache.put(url, argb ?: AMBIENT_FAILED) }
+    ambientExtractMutex.withLock {
+        ambientColorCache[url] = argb ?: AMBIENT_FAILED
+        if (ambientColorCache.size > CACHE_MAX) {
+            val eldest = ambientColorCache.keys.iterator()
+            eldest.next()
+            eldest.remove()
+        }
+    }
     return argb?.let { Color(it.toLong() and 0xFFFFFFFFL) }
 }
 
@@ -286,5 +295,23 @@ fun AmbientContentBinder(coverUrls: List<String?>) {
         }
         Logger.i(AMBIENT_TAG) { "bind: ${found.size} cover colour(s) from ${head.size} covers" }
         token = state.set(found[0], found.getOrNull(1))
+    }
+}
+
+/**
+ * ROUND 188: binds an ALREADY-extracted colour pair (a page that computes
+ * its own cover accent - the details page). Same ownership rule as
+ * [AmbientContentBinder]; a null pair simply releases the field to the accent.
+ * No-op under the other styles.
+ */
+@Composable
+fun AmbientContentDirect(primary: Color?, secondary: Color? = null) {
+    val state = LocalAmbientContent.current
+    val style = LocalBackgroundStyle.current
+    var token by remember { mutableStateOf<Any?>(null) }
+    DisposableEffect(state, primary, secondary, style) {
+        val mine = if (style == BackgroundStyle.CONTENT && primary != null) state.set(primary, secondary) else null
+        token = mine
+        onDispose { if (mine != null) state.clear(mine) }
     }
 }

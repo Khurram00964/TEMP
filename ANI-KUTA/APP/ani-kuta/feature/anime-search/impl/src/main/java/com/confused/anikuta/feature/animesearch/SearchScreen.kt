@@ -91,6 +91,7 @@ import com.confused.anikuta.core.designsystem.component.ScrollBlurOverlay
 import com.confused.anikuta.core.designsystem.component.bottomBarClearance // D-563
 import com.confused.anikuta.core.designsystem.theme.LocalCardDescriptionColor
 import com.confused.anikuta.core.designsystem.theme.LocalCardHeadingColor
+import com.confused.anikuta.core.designsystem.theme.AmbientContentBinder
 import com.confused.anikuta.core.designsystem.theme.Motion
 import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import org.koin.compose.koinInject  // D-320: prefs gate for the cover transition
@@ -153,6 +154,15 @@ fun SearchScreen(
     val gridColumns by searchPrefs.gridColumnsFlow.collectAsState()
     val showRecentsPref by searchPrefs.showRecentsFlow.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
+    // ROUND 188: the first results tint the ambient field (the CONTENT style only).
+    val ambientCovers = remember(uiState) {
+        when (val current = uiState) {
+            is SearchUiState.Success -> current.results.take(6).map { it.coverUrl }
+            is SearchUiState.ExtensionSuccess -> current.results.take(6).map { it.thumbnailUrl }
+            else -> emptyList()
+        }
+    }
+    AmbientContentBinder(ambientCovers)
     val query by viewModel.query.collectAsState()
     val source by viewModel.source.collectAsState()
     val sort by viewModel.sort.collectAsState()

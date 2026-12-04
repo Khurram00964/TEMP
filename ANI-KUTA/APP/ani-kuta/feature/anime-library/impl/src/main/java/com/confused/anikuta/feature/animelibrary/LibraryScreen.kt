@@ -91,6 +91,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import com.confused.anikuta.core.designsystem.theme.AmbientContentBinder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -297,6 +298,12 @@ fun LibraryScreen(
     // content state, the display mode (grid/list branch), the header count,
     // and the selection state.
     val state by viewModel.state.collectAsState()
+    // ROUND 188: the first covers tint the ambient field (the CONTENT style
+    // only - the binder is a no-op otherwise).
+    val ambientCovers = remember(state) {
+        (state as? LibraryState.Success)?.entries?.take(6)?.map { it.coverUrl }.orEmpty()
+    }
+    AmbientContentBinder(ambientCovers)
     val displayMode by viewModel.displayMode.collectAsState()
     // D-140: total entries (for the header title "{n} in Library").
     val showTotalEntries by viewModel.showTotalEntries.collectAsState()

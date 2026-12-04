@@ -96,6 +96,7 @@ import com.confused.anikuta.core.common.HapticHelper
 import com.confused.anikuta.core.common.parseAudioAvailability
 import com.confused.anikuta.core.common.Logger
 import com.confused.anikuta.core.designsystem.component.ScrollBlurOverlay
+import com.confused.anikuta.core.designsystem.theme.AmbientContentDirect
 import com.confused.anikuta.core.designsystem.theme.LocalCardDescriptionColor
 import com.confused.anikuta.core.designsystem.theme.LocalCardHeadingColor
 import com.confused.anikuta.core.designsystem.theme.Motion
@@ -243,6 +244,8 @@ fun DetailsScreen(
 
     // D-223: Per-anime accent color (extracted from cover image).
     val coverAccent by viewModel.coverAccent.collectAsState()
+    // ROUND 188: the title's own colour tints the ambient field (CONTENT only).
+    AmbientContentDirect(primary = coverAccent)
     // D-234: Next-episode release info (for the countdown card).
     val nextEpisodeInfo by viewModel.nextEpisodeInfo.collectAsState()
 

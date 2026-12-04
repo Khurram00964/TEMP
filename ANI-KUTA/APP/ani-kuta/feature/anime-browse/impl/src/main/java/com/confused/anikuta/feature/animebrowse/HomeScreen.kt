@@ -106,6 +106,7 @@ import com.confused.anikuta.core.designsystem.component.bottomBarClearance // ro
 import com.confused.anikuta.core.designsystem.theme.DisplayFamily // ROUND 152: the handoff's display face
 import com.confused.anikuta.core.designsystem.theme.LocalCardDescriptionColor
 import com.confused.anikuta.core.designsystem.theme.LocalCardHeadingColor
+import com.confused.anikuta.core.designsystem.theme.AmbientContentBinder
 import com.confused.anikuta.core.designsystem.theme.Motion
 import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import com.confused.anikuta.core.debugapi.DebugContext
@@ -858,6 +859,15 @@ private fun HeroWashUnderlay(
 ) {
     Box(modifier = modifier) {
         val n = slides.size
+        // ROUND 188: the active hero slide's cover colours the ambient field
+        // (the CONTENT style only - the binder is a no-op otherwise).
+        val ambientSlide = if (n > 0) {
+            val pos = ((fractionState.floatValue % n) + n) % n
+            slides.getOrNull(pos.toInt().mod(n))
+        } else {
+            null
+        }
+        AmbientContentBinder(listOfNotNull(ambientSlide?.coverUrl))
         if (n > 0) {
             val pos = ((fractionState.floatValue % n) + n) % n
             val i0 = pos.toInt().mod(n)
@@ -893,9 +903,9 @@ private fun HeroWashUnderlay(
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0f to MaterialTheme.colorScheme.background.copy(alpha = 0.5f),
-                            0.55f to MaterialTheme.colorScheme.background.copy(alpha = 0.68f),
-                            1f to MaterialTheme.colorScheme.background,
+                            0f to MaterialTheme.colorScheme.screenBackground.copy(alpha = 0.5f),
+                            0.55f to MaterialTheme.colorScheme.screenBackground.copy(alpha = 0.68f),
+                            1f to MaterialTheme.colorScheme.screenBackground,
                         ),
                     ),
                 ),

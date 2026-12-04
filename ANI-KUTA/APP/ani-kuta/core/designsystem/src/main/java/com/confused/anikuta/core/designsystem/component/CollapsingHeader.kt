@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.confused.anikuta.core.designsystem.theme.LocalHeadingColor
 import com.confused.anikuta.core.designsystem.theme.Motion
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * A collapsing header — a title that shrinks when content scrolls.
