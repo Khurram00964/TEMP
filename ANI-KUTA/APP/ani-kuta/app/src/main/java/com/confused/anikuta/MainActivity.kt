@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -3609,7 +3610,7 @@ private fun AmbientNavBackground(currentKey: Any?) {
     if (style == com.confused.anikuta.core.designsystem.theme.BackgroundStyle.NORMAL) return
 
     val accent = MaterialTheme.colorScheme.primary
-    val dark = androidx.compose.ui.graphics.luminance(MaterialTheme.colorScheme.background) < 0.5f
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val content = com.confused.anikuta.core.designsystem.theme.LocalAmbientContent.current
     val focus = if (currentKey is AnimeBrowseKey || currentKey is AnimeDetailsKey) {
         com.confused.anikuta.core.designsystem.theme.AmbientFocus.TOP
