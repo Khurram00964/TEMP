@@ -544,8 +544,18 @@ object AndroidConfig {
     // duplicate; the DB row is repaired if it was missing the file).
     // Also: SubtitleEngine.guessExtension gained .ttml (MPV detects external
     // sub formats by extension).
-    const val versionCode = 10222
-    const val versionName = "1.1.122"
+    const val versionCode = 10223
+    const val versionName = "1.1.123"
+    // ROUND 187 (v1.1.123): THE DEVICE REPORT on v1.1.122 - the home fixes.
+    // - The hero follows the feed: HomeViewModel publishes heroCount (the
+    //   merge's hero size) and the hero carousel renders exactly that many
+    //   slides - a multi-source home no longer stops at 5.
+    // - The TVmaze pool trims today's lineup to the pool size (20) so it
+    //   merges on equal footing with the other sources.
+    // - "All genres" rebuilt per source and type: titled groups built from the
+    //   home plan (Anime - AniList genres, Donghua, Movies - TMDB genres,
+    //   Series - TMDB genres, Chinese dramas, Korean dramas), TmdbApi's genre
+    //   vocabularies, a tile opening its own pools' genre grid.
     // ROUND 186 (v1.1.122): CHUNK 3 — THE HOME DATA SYSTEM (the user's order:
     // the Settings Home page -> Data subcategory with the SOURCE-or-TYPE
     // picker; the types = anime/movies/Western series/donghua/Chinese dramas/
