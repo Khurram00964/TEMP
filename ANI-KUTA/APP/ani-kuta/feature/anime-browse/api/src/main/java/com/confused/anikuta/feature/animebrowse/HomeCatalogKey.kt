@@ -17,4 +17,10 @@ import kotlinx.serialization.Serializable
 data class HomeCatalogKey(
     val query: String,
     val title: String,
+    /**
+     * ROUND 186 (CHUNK 3): the POOLS the catalog serves - the core/content
+     * HomeFeed enum NAMES. Empty = the AniList browse-sort catalog (the
+     * historical key - additive default, old backstacks stay loadable).
+     */
+    val feeds: List<String> = emptyList(),
 ) : NavKey

@@ -4,6 +4,7 @@ import com.confused.anikuta.core.content.home.HomeFeed.ANILIST_TRENDING
 import com.confused.anikuta.core.content.home.HomeFeed.MAL_TOP
 import com.confused.anikuta.core.content.home.HomeFeed.SIMKL_TRENDING_MOVIES
 import com.confused.anikuta.core.content.home.HomeFeed.TMDB_TRENDING_MOVIES
+import com.confused.anikuta.core.content.home.HOME_POOL_SIZE
 import com.confused.anikuta.core.content.home.HomeSource.ANILIST
 import com.confused.anikuta.core.content.home.HomeSource.MAL
 import com.confused.anikuta.core.content.home.HomeSource.SIMKL
@@ -178,10 +179,10 @@ class HomeFeedEngineTest {
 
         val deduped = HomeFeedMerge.dedupe(listOf(trending, donghua, movies))
 
-        assertEquals(listOf("anilist:10"), deduped[0].map { it.key })
+        assertEquals(listOf("anilist:10"), deduped[0].cards.map { it.key })
         assertTrue(deduped[1].cards.isEmpty())
         // "tmdb:10" shares no identity with the first row, but its title + year matches.
-        assertEquals(listOf("tmdb:11"), deduped[2].map { it.key })
+        assertEquals(listOf("tmdb:11"), deduped[2].cards.map { it.key })
     }
 
     @Test
@@ -375,6 +376,19 @@ class HomeFeedEngineTest {
         assertEquals("home_pool_tvmaze_schedule_20261204", HomeFeed.TVMAZE_SCHEDULE.cacheKey("20261204"))
         assertEquals("home_pool_tvmaze_schedule", HomeFeed.TVMAZE_SCHEDULE.cacheKey(null))
         assertEquals("home_pool_anilist_trending", HomeFeed.ANILIST_TRENDING.cacheKey("20261204"))
+    }
+
+    @Test
+    fun `only the providers that page declare it - the lineup and the Simkl lists are one page deep`() {
+        assertEquals(
+            setOf(
+                ANILIST_TRENDING, HomeFeed.ANILIST_DONGHUA, MAL_TOP,
+                HomeFeed.TMDB_TRENDING_ALL, TMDB_TRENDING_MOVIES, HomeFeed.TMDB_WESTERN_TV,
+                HomeFeed.TMDB_DONGHUA_TV, HomeFeed.TMDB_CN_DRAMA, HomeFeed.TMDB_KR_DRAMA,
+            ),
+            HomeFeed.entries.filter { it.paged }.toSet(),
+        )
+        assertEquals(20, HOME_POOL_SIZE)
     }
 
     // ── The cache codec ──────────────────────────────────────────────────────

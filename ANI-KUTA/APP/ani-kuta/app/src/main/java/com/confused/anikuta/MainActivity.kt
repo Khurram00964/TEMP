@@ -1361,6 +1361,8 @@ fun AppRoot() {
             is HomeCatalogKey -> HomeCatalogScreen(
                 query = currentKey.query,
                 title = currentKey.title,
+                // ROUND 186 (CHUNK 3): the multi-pool feed's see-all (empty = the AniList catalog).
+                feeds = currentKey.feeds,
                 onBack = pop,
                 onOpenDetails = { detailsKey -> navigateToDetails(detailsKey) },
             )

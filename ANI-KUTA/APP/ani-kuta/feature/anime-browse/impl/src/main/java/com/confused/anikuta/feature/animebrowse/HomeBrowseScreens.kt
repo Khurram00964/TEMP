@@ -60,6 +60,10 @@ import com.confused.anikuta.core.anilist.api.AniListApi
 import com.confused.anikuta.core.anilist.model.AniListAnime
 import com.confused.anikuta.core.anilist.model.AniListMediaPage
 import com.confused.anikuta.core.common.Logger
+import com.confused.anikuta.core.content.home.HOME_POOL_SIZE
+import com.confused.anikuta.core.content.home.HomeFeed
+import com.confused.anikuta.core.content.home.HomeFeedMerge
+import com.confused.anikuta.core.content.home.HomePool
 import com.confused.anikuta.core.designsystem.theme.DisplayFamily // ROUND 152: the handoff's display face
 import com.confused.anikuta.core.designsystem.theme.LocalCardDescriptionColor
 import com.confused.anikuta.core.designsystem.theme.LocalCardHeadingColor
@@ -74,6 +78,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 /**
@@ -484,6 +490,13 @@ sealed interface HomeCategorySource {
 
     /** A fixed browse sort (e.g. TRENDING_DESC) — the home rail's "See all". */
     data class Catalog(val sort: String) : HomeCategorySource
+
+    /**
+     * ROUND 186 (CHUNK 3): the home data system's pools - the multi-pool
+     * rail's "See all" (the SAME pools the home merged, never the search
+     * page - spec H-5). Paged where the provider pages.
+     */
+    data class Pools(val feeds: List<HomeFeed>) : HomeCategorySource
 }
 
 /** HomeGenreScreen/HomeCatalogScreen's state (the design's load + more pair). */
@@ -507,7 +520,11 @@ sealed interface HomeCategoryUiState {
  * approach-bottom load-more dedupes by AniList id and soft-fails (the footer
  * disappears, the next trigger retries).
  */
-class HomeCategoryViewModel(private val anilistApi: AniListApi) : ViewModel() {
+class HomeCategoryViewModel(
+    private val anilistApi: AniListApi,
+    // ROUND 186 (CHUNK 3): the multi-pool catalog's provider layer.
+    private val feedProvider: HomeFeedProvider,
+) : ViewModel() {
 
     companion object {
         private const val TAG = "Anikuta:Feature:Browse:Category"
@@ -601,6 +618,22 @@ class HomeCategoryViewModel(private val anilistApi: AniListApi) : ViewModel() {
                 hasNextPage = media.size >= CATEGORY_PER_PAGE,
             )
         }
+        is HomeCategorySource.Pools -> {
+            val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+            val loaded = source.feeds.mapNotNull { feed ->
+                runCatching { feedProvider.fetch(feed, today, page) }
+                    .onFailure { e ->
+                        Logger.w(TAG) { "${feed.name} catalog page $page failed: ${e.message}" }
+                    }
+                    .getOrNull()
+                    ?.let { cards -> HomePool(feed, cards) }
+            }
+            // One pool's failure never blanks the page; the merge ranks what landed.
+            val media = HomeFeedMerge.ranked(loaded).map { it.toAniListAnime() }
+            val anyPaged = source.feeds.any { it.paged }
+            val fullPage = loaded.any { pool -> pool.feed.paged && pool.cards.size >= HOME_POOL_SIZE }
+            AniListMediaPage(media = media, hasNextPage = anyPaged && fullPage)
+        }
     }
 }
 
@@ -615,6 +648,9 @@ private fun HomeCategoryGridScreen(
     title: String,
     source: HomeCategorySource,
     emptyLabel: String,
+    // ROUND 186: the pool catalog's copy (the AniList grids keep the defaults).
+    metaNote: String = "popularity",
+    unreachableLabel: String = "Couldn't reach AniList.",
     onBack: () -> Unit,
     onOpenDetails: (AnimeDetailsKey) -> Unit,
     viewModel: HomeCategoryViewModel,
@@ -629,7 +665,7 @@ private fun HomeCategoryGridScreen(
             .background(MaterialTheme.colorScheme.background),
     ) {
         val meta = when (val s = state) {
-            is HomeCategoryUiState.Content -> "${s.titles.size} titles · popularity"
+            is HomeCategoryUiState.Content -> "${s.titles.size} titles · $metaNote"
             else -> null
         }
         HomeBrowseHead(title = title, meta = meta, onBack = onBack)
@@ -638,7 +674,7 @@ private fun HomeCategoryGridScreen(
             is HomeCategoryUiState.Error -> Column(
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp),
             ) {
-                HomeBrowseErrorRow("Couldn't reach AniList.", "Retry") { viewModel.retry() }
+                HomeBrowseErrorRow(unreachableLabel, "Retry") { viewModel.retry() }
             }
             HomeCategoryUiState.Loading -> HomeCategorySkeleton(
                 count = 12,
@@ -734,14 +770,27 @@ fun HomeGenreScreen(
 fun HomeCatalogScreen(
     query: String,
     title: String,
+    feeds: List<String> = emptyList(),
     onBack: () -> Unit,
     onOpenDetails: (AnimeDetailsKey) -> Unit,
     viewModel: HomeCategoryViewModel = koinViewModel(),
 ) {
-    val source = remember(query) { HomeCategorySource.Catalog(query) }
+    // ROUND 186 (CHUNK 3): the multi-pool feed's see-all serves the SAME
+    // pools the home merged (HomeCatalogKey.feeds = the HomeFeed names);
+    // the plain key stays the AniList browse-sort catalog.
+    val source = remember(query, feeds) {
+        val pools = feeds
+            .mapNotNull { name -> HomeFeed.entries.firstOrNull { it.name == name } }
+            .let { HomeCategorySource.Pools(it) }
+            .takeIf { it.feeds.isNotEmpty() }
+        pools ?: HomeCategorySource.Catalog(query)
+    }
+    val pools = source as? HomeCategorySource.Pools
     HomeCategoryGridScreen(
         title = title,
         source = source,
+        metaNote = if (pools != null) "across your sources, by rating" else "popularity",
+        unreachableLabel = if (pools != null) "Couldn't reach your sources." else "Couldn't reach AniList.",
         emptyLabel = "Nothing here yet — try again later.",
         onBack = onBack,
         onOpenDetails = onOpenDetails,

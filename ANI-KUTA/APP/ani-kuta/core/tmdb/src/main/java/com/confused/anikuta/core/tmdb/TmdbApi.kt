@@ -60,6 +60,9 @@ class TmdbApi(
         /** The Animation genre id (the donghua / drama type splits key on it). */
         const val GENRE_ANIMATION = 16
 
+        /** ROUND 186: whether the key is present (no log - a plain read for the planners). */
+        val isConfigured: Boolean get() = TrackerKeys.TMDB_API_KEY.isNotBlank()
+
         /** 0 = "unreleased"/unknown year. */
         private fun yearOf(date: String?): Int? =
             date?.takeIf { it.length >= 4 }?.substring(0, 4)?.toIntOrNull()
@@ -128,9 +131,9 @@ class TmdbApi(
     /**
      * Parses a TMDB results array into [TmdbItem]s (the shared shape).
      *
-     * [defaultMediaType]: the `/movie/*` and `/tv/*` endpoints OMIT
-     * `media_type` - the callers name their list (ROUND 186; the historical
-     * default stays "movie").
+     * @param defaultMediaType The movie and the tv endpoint families OMIT
+     *   `media_type` - the callers name their list (ROUND 186; the historical
+     *   default stays "movie").
      */
     private fun parseItems(payload: String?, defaultMediaType: String = "movie"): List<TmdbItem> {
         if (payload.isNullOrBlank()) return emptyList()
@@ -140,7 +143,7 @@ class TmdbApi(
             results.mapNotNull { element ->
                 val obj = element.jsonObject
                 val mediaType = obj["media_type"]?.jsonPrimitive?.content
-                    ?: defaultMediaType // /movie/popular + /tv/popular omit media_type
+                    ?: defaultMediaType // the movie and tv lists omit media_type
                 val id = obj["id"]?.jsonPrimitive?.content?.toIntOrNull() ?: return@mapNotNull null
                 val title = when (mediaType) {
                     "tv" -> obj["name"]?.jsonPrimitive?.content

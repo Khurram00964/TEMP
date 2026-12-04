@@ -1,5 +1,6 @@
 package com.confused.anikuta.feature.animebrowse
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -174,8 +175,8 @@ private const val HERO_HOLD_OFF_MS = 8000L
 private const val HERO_PEEK_SCALE = 0.88f
 private const val HERO_PEEK_ALPHA = 0.66f
 
-/** The mood chips (lib/data.ts `moods.genres`). */
-private val MOOD_GENRES = listOf(
+/** The mood chips (lib/data.ts `moods.genres`). ROUND 186: internal - the ViewModel's merge uses it as the base. */
+internal val MOOD_GENRES = listOf(
     "Action", "Romance", "Comedy", "Fantasy", "Sports", "Mystery", "Slice of Life",
 )
 
@@ -240,6 +241,18 @@ fun HomeScreen(
     val airsToday by viewModel.airsToday.collectAsState()
     val suggestedToken by viewModel.suggestedRefreshToken.collectAsState()
     val fieldCovers by viewModel.fieldCovers.collectAsState()
+    // ROUND 186 (CHUNK 3): the home data system - the merged chips, the
+    // source-aware see-all, the honest empty-feed notice.
+    val genreChips by viewModel.genreChips.collectAsState()
+    val catalogFeeds by viewModel.catalogFeeds.collectAsState()
+    val feedNotice by viewModel.feedNotice.collectAsState()
+    val moodGenres = genreChips.ifEmpty { MOOD_GENRES }
+    val hasFeed = trending.isNotEmpty()
+    // "Missing = hidden": on the multi-pool feed the suggested field's
+    // covers derive from the pools - no pools, no section (never the demo
+    // covers under a selection that failed). The single-pool home keeps its
+    // historical behaviour untouched.
+    val showSuggested = if (catalogFeeds != null) fieldCovers.isNotEmpty() else true
 
     val heroSlides = remember(trending) { trending.take(HomeViewModel.HERO_COUNT) }
     val trendingRanked = remember(trending) {
@@ -250,7 +263,7 @@ fun HomeScreen(
     val updateDebugContext = LocalDebugContextUpdater.current
     val homeCtx = remember(
         state, trending.size, continueWatching.size, airsToday.size,
-        fieldCovers.size, isRefreshing,
+        fieldCovers.size, isRefreshing, catalogFeeds?.size ?: -1,
     ) {
         DebugContext(
             screenName = "Home",
@@ -261,6 +274,7 @@ fun HomeScreen(
                 "airsCount" to airsToday.size.toString(),
                 "fieldCovers" to fieldCovers.size.toString(),
                 "isRefreshing" to isRefreshing.toString(),
+            "pools" to (catalogFeeds?.size?.toString() ?: "single"),
             ),
         )
     }
@@ -391,14 +405,23 @@ fun HomeScreen(
                     SectionPreloader(urls = trending.map { it.coverUrl }, width = 104.dp, height = 156.dp)
                     SectionPreloader(urls = continueWatching.map { it.artUrl }, width = 188.dp, height = 106.dp)
                     SectionPreloader(urls = airsToday.map { it.thumbUrl }, width = 48.dp, height = 68.dp)
-                    SectionPreloader(urls = fieldCovers.map { it.url }, width = 60.dp, height = 90.dp)
+                    if (showSuggested) {
+                        SectionPreloader(urls = fieldCovers.map { it.url }, width = 60.dp, height = 90.dp)
+                    }
                     // ROUND 152: the mood chip tap auto-scrolls the feed so the
                     // moods section (chips + rail) is fully visible. The item
                     // order below is FIXED: topbar, hero, continue, airs head,
                     // airs rows…, trending, suggested, moods.
                     // ROUND 155: the topbar merged into the hero item — one
                     // item fewer ahead of the moods.
-                    val moodsIndex = 5 + airsToday.size
+                    // ROUND 186: the items ahead of the moods are conditional now
+                    // (missing = hidden) - the target counts what is on screen
+                    // (the hero, the continue item and the airs head are always
+                    // present; with a feed and a field this is the historical
+                    // 5 + the airs rows).
+                    val moodsIndex = 1 + 1 + 1 + airsToday.size +
+                        (if (hasFeed) 1 else 0) +
+                        (if (showSuggested) 1 else 0)
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
@@ -413,6 +436,20 @@ fun HomeScreen(
                         // rest of the feed stays clean. The hero is the one
                         // moving thing (5.5s auto-advance). ──
                         item(key = "hero") {
+                            if (heroSlides.isEmpty()) {
+                                // ROUND 186: no feed - the top bar stays, the
+                                // hero's place carries the reason (never a blank band).
+                                Column {
+                                    HomeTopBar(
+                                        onProfileClick = onProfileClick,
+                                        avatarUrl = profileAvatarUrl,
+                                        avatarInitial = profileInitial,
+                                    )
+                                    feedNotice?.let { notice ->
+                                        HomeFeedNotice(message = notice, onRetry = { viewModel.refresh() })
+                                    }
+                                }
+                            } else {
                             // ROUND 156: the wash rides the FRACTIONAL carousel
                             // position now — the state object is passed DOWN
                             // unread, so the per-frame writes recompose ONLY
@@ -444,6 +481,7 @@ fun HomeScreen(
                                         onWashFraction = { washFraction.floatValue = it },
                                     )
                                 }
+                            }
                             }
                         }
 
@@ -505,15 +543,27 @@ fun HomeScreen(
                         }
 
                         // ── Trending this week (ranked posters) ──
+                        if (hasFeed) {
                         item(key = "trending_rail") {
                             HomeTrendingRail(
                                 ranked = trendingRanked,
                                 onSeeAll = {
+                                    // ROUND 186: the multi-pool feed's see-all opens the
+                                    // SAME pools' catalog (never the search page - spec H-5).
+                                    val pools = catalogFeeds
                                     onNavigate(
-                                        HomeCatalogKey(
-                                            query = "TRENDING_DESC",
-                                            title = "Trending this week",
-                                        ),
+                                        if (pools != null) {
+                                            HomeCatalogKey(
+                                                query = "",
+                                                title = "Trending",
+                                                feeds = pools.map { it.name },
+                                            )
+                                        } else {
+                                            HomeCatalogKey(
+                                                query = "TRENDING_DESC",
+                                                title = "Trending this week",
+                                            )
+                                        },
                                     )
                                 },
                                 onOpen = { anime ->
@@ -527,8 +577,10 @@ fun HomeScreen(
                                 },
                             )
                         }
+                        }
 
                         // ── Suggested for you (the honeycomb cover field) ──
+                        if (showSuggested) {
                         item(key = "suggested") {
                             HomeSuggestedSection(
                                 covers = fieldCovers,
@@ -539,8 +591,10 @@ fun HomeScreen(
                                 },
                             )
                         }
+                        }
 
                         // ── Browse by mood (surprise + genre chips) ──
+                        if (hasFeed) {
                         item(key = "moods") {
                             HomeMoodChips(
                                 trending = trending,
@@ -569,6 +623,7 @@ fun HomeScreen(
                                     }
                                 },
                                 onBrowseAll = { onNavigate(HomeGenresKey) },
+                                genres = moodGenres,
                                 onOpen = { anime ->
                                     onNavigate(
                                         AnimeDetailsKey.AniList(
@@ -580,10 +635,48 @@ fun HomeScreen(
                                 },
                             )
                         }
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * ROUND 186 (CHUNK 3): the honest empty-feed notice - it sits where the
+ * hero would be when no pool contributed but the personal rails keep the
+ * home on screen. Never a blank band: the reason + the Retry.
+ */
+@Composable
+private fun HomeFeedNotice(message: String, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+            .animateContentSize()
+            .padding(16.dp),
+    ) {
+        Text(
+            text = message,
+            fontFamily = RobotoFamily,
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "Retry",
+            fontFamily = RobotoFamily,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onRetry)
+                .padding(vertical = 4.dp),
+        )
     }
 }
 
@@ -2151,6 +2244,9 @@ private fun HomeMoodChips(
     onSelect: (String) -> Unit,
     onBrowseAll: () -> Unit,
     onOpen: (AniListAnime) -> Unit,
+    // ROUND 186: the chip vocabulary - the home data system's merged list;
+    // the default is the anime home's own seven (byte-identical).
+    genres: List<String> = MOOD_GENRES,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         HomeSectionHead(
@@ -2181,7 +2277,7 @@ private fun HomeMoodChips(
                     onClick = { onSelect(MOOD_SURPRISE) },
                 )
             }
-            itemsIndexed(MOOD_GENRES, key = { _, genre -> genre }) { index, genre ->
+            itemsIndexed(genres, key = { _, genre -> genre }) { index, genre ->
                 val chipIndex = index + 1 // after the Surprise item
                 MoodChip(
                     label = genre,

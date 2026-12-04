@@ -22,12 +22,12 @@ import kotlinx.serialization.json.Json
 // ── The vocabulary ──────────────────────────────────────────────────────────
 
 /** The five data providers (ids match the round-184 search toggles). */
-enum class HomeSource(val id: String) {
-    ANILIST("anilist"),
-    TMDB("tmdb"),
-    TVMAZE("tvmaze"),
-    MAL("mal"),
-    SIMKL("simkl"),
+enum class HomeSource(val id: String, val label: String) {
+    ANILIST("anilist", "AniList"),
+    TMDB("tmdb", "TMDB"),
+    TVMAZE("tvmaze", "TVMaze"),
+    MAL("mal", "MAL"),
+    SIMKL("simkl", "Simkl"),
     ;
 
     companion object {
@@ -94,7 +94,18 @@ enum class HomeFeed(val source: HomeSource, val type: HomeType?) {
     /** The cache key for [date] (an yyyyMMdd string; only [dateScoped] uses it). */
     fun cacheKey(date: String? = null): String =
         if (dateScoped && !date.isNullOrBlank()) "${poolKey}_$date" else poolKey
+
+    /**
+     * Whether the provider PAGES (the catalog's load-more). The lineup and
+     * the Simkl trending lists are one page deep - a "load more" there
+     * would re-serve the same rows.
+     */
+    val paged: Boolean
+        get() = source == HomeSource.ANILIST || source == HomeSource.TMDB || this == MAL_TOP
 }
+
+/** One home pool's row count per page (the hero + the rail + the field draw from it). */
+const val HOME_POOL_SIZE = 20
 
 // ── The card + the pool ─────────────────────────────────────────────────────
 

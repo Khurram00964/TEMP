@@ -227,7 +227,7 @@ fun HomePageSettingsScreen(
                                     }
                                     plan.issues.forEach { issue ->
                                         Text(
-                                            text = "${sourceLabel(issue.source)} ${issue.message}",
+                                            text = "${issue.source.label} ${issue.message}",
                                             fontFamily = RobotoFamily,
                                             fontSize = 12.sp,
                                             color = MaterialTheme.colorScheme.error,
@@ -357,14 +357,6 @@ private val SOURCE_ROWS = listOf(
     ),
 )
 
-private fun sourceLabel(source: HomeSource): String = when (source) {
-    HomeSource.ANILIST -> "AniList"
-    HomeSource.TMDB -> "TMDB"
-    HomeSource.TVMAZE -> "TVMaze"
-    HomeSource.MAL -> "MAL"
-    HomeSource.SIMKL -> "Simkl"
-}
-
 /** Why the row cannot contribute right now (null = it can). */
 private fun blockedReasonFor(
     row: HomePickRow,
@@ -385,7 +377,7 @@ private fun blockedReasonFor(
     if (!bySource && reasons.size < sources.size) return null
     val (source, message) = reasons.first()
     return HomeBlocked(
-        text = if (bySource) "${sourceLabel(source)} $message" else "Unavailable - ${sourceLabel(source)} $message",
+        text = if (bySource) "${source.label} $message" else "Unavailable - ${source.label} $message",
         isSourceOff = message == HomeFeedPlanner.MESSAGE_SOURCE_OFF,
     )
 }

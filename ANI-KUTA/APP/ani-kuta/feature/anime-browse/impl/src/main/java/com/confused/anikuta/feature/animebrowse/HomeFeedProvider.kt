@@ -7,6 +7,7 @@ import com.confused.anikuta.core.anilist.model.CoverImage
 import com.confused.anikuta.core.common.Logger
 import com.confused.anikuta.core.content.home.HomeCard
 import com.confused.anikuta.core.content.home.HomeFeed
+import com.confused.anikuta.core.content.home.HOME_POOL_SIZE
 import com.confused.anikuta.core.content.home.HomeSource
 import com.confused.anikuta.core.content.home.HomeType
 import com.confused.anikuta.core.tmdb.TmdbApi
@@ -19,9 +20,6 @@ import com.confused.anikuta.core.tvmaze.TvmazeApi.TvmazeShow
 import kotlin.math.roundToInt
 
 private const val TAG = "Anikuta:Feature:HomeFeed"
-
-/** The home pool's row count (one page; the hero + the rail + the field draw from it). */
-private const val POOL_SIZE = 20
 
 /**
  * ROUND 186 (CHUNK 3 - the home data system): THE PROVIDER LAYER - one
@@ -42,42 +40,54 @@ class HomeFeedProvider(
     private val simklTracker: SimklTracker,
 ) {
 
-    /** Resolves [feed]; [today] is the local yyyy-MM-dd (the lineup pool's date). */
-    suspend fun fetch(feed: HomeFeed, today: String): List<HomeCard> = when (feed) {
+    /**
+     * Resolves [feed]; [today] is the local yyyy-MM-dd (the lineup pool's
+     * date). [page] serves the catalog's load-more on the [HomeFeed.paged]
+     * feeds (the one-page feeds ignore it).
+     */
+    suspend fun fetch(feed: HomeFeed, today: String, page: Int = 1): List<HomeCard> = when (feed) {
         HomeFeed.ANILIST_TRENDING ->
-            anilistApi.fetchBrowseSection("TRENDING_DESC", perPage = POOL_SIZE)
+            anilistApi.fetchBrowseSection("TRENDING_DESC", page = page, perPage = HOME_POOL_SIZE)
                 .map { it.toHomeCard(HomeType.ANIME) }
 
         HomeFeed.ANILIST_DONGHUA ->
-            anilistApi.fetchTrendingDonghua(perPage = POOL_SIZE)
+            anilistApi.fetchTrendingDonghua(page = page, perPage = HOME_POOL_SIZE)
                 .map { it.toHomeCard(HomeType.DONGHUA) }
 
         HomeFeed.MAL_TOP ->
-            malTracker.topAnimeForUi(limit = POOL_SIZE).map { it.toHomeCard() }
+            malTracker.topAnimeForUi(limit = HOME_POOL_SIZE, offset = (page - 1) * HOME_POOL_SIZE)
+                .map { it.toHomeCard() }
 
         HomeFeed.TMDB_TRENDING_ALL ->
-            tmdbApi.trending().map { it.toHomeCard(typeFor(it)) }
+            tmdbApi.trending(page).map { it.toHomeCard(typeFor(it)) }
 
         HomeFeed.TMDB_TRENDING_MOVIES ->
-            tmdbApi.trendingMovies()
-                // The fallback chain (the round-164 rule): a thin trending list
-                // falls back to the all-time popular shelf.
-                .ifEmpty { tmdbApi.popularMovies() }
+            tmdbApi.trendingMovies(page)
+                // The fallback chain (the round-164 rule): a thin FIRST page
+                // falls back to the all-time popular shelf (a later empty page
+                // is simply the end of the list).
+                .let { if (page == 1) it.ifEmpty { tmdbApi.popularMovies() } else it }
                 .filter { it.mediaType == "movie" }
                 .map { it.toHomeCard(HomeType.MOVIES) }
 
-        HomeFeed.TMDB_WESTERN_TV -> westernTv()
+        HomeFeed.TMDB_WESTERN_TV -> westernTv(page)
 
         HomeFeed.TMDB_DONGHUA_TV ->
-            tmdbApi.discoverTv(originCountries = "CN", withGenre = TmdbApi.GENRE_ANIMATION)
+            tmdbApi.discoverTv(
+                originCountries = "CN", withGenre = TmdbApi.GENRE_ANIMATION, page = page,
+            )
                 .map { it.toHomeCard(HomeType.DONGHUA) }
 
         HomeFeed.TMDB_CN_DRAMA ->
-            tmdbApi.discoverTv(originCountries = "CN", withoutGenre = TmdbApi.GENRE_ANIMATION)
+            tmdbApi.discoverTv(
+                originCountries = "CN", withoutGenre = TmdbApi.GENRE_ANIMATION, page = page,
+            )
                 .map { it.toHomeCard(HomeType.CHINESE_DRAMA) }
 
         HomeFeed.TMDB_KR_DRAMA ->
-            tmdbApi.discoverTv(originCountries = "KR", withoutGenre = TmdbApi.GENRE_ANIMATION)
+            tmdbApi.discoverTv(
+                originCountries = "KR", withoutGenre = TmdbApi.GENRE_ANIMATION, page = page,
+            )
                 .map { it.toHomeCard(HomeType.KOREAN_DRAMA) }
 
         HomeFeed.TVMAZE_SCHEDULE ->
@@ -96,17 +106,20 @@ class HomeFeedProvider(
 
     /**
      * The Western-series pool: the TV trending list filtered to the Western
-     * origins; a THIN result (under [WESTERN_MIN_TRENDING]) falls back to the
-     * by-origin discover list. Western animation is INCLUDED (donghua is its
-     * own type - Avatar is not evicted from "series").
+     * origins. A THIN first page (under [WESTERN_MIN_TRENDING]) - and every
+     * later page, whose filtered share is small by nature - is filled from
+     * the by-origin discover list (the same page number). Western animation
+     * is INCLUDED (donghua is its own type - Avatar is not evicted).
      */
-    private suspend fun westernTv(): List<HomeCard> {
-        val trending = tmdbApi.trendingTv()
+    private suspend fun westernTv(page: Int): List<HomeCard> {
+        val trending = tmdbApi.trendingTv(page)
             .filter { item -> item.originCountries.any { it in WESTERN_ORIGINS } }
             .map { it.toHomeCard(HomeType.WESTERN_SERIES) }
         if (trending.size >= WESTERN_MIN_TRENDING) return trending
-        val discovered = tmdbApi.discoverTv(originCountries = WESTERN_ORIGINS.joinToString("|"))
-            .map { it.toHomeCard(HomeType.WESTERN_SERIES) }
+        val discovered = tmdbApi.discoverTv(
+            originCountries = WESTERN_ORIGINS.joinToString("|"),
+            page = page,
+        ).map { it.toHomeCard(HomeType.WESTERN_SERIES) }
         if (discovered.isEmpty()) return trending
         if (trending.isEmpty()) return discovered
         // Both exist: the trending leads, the discover fills the tail (deduped by identity).

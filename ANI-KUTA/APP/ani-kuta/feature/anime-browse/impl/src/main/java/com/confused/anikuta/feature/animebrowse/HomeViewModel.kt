@@ -8,8 +8,21 @@ import com.confused.anikuta.core.anilist.model.AniListAnime
 import com.confused.anikuta.core.common.Logger
 import com.confused.anikuta.core.content.ContentRepository
 import com.confused.anikuta.core.datacache.DataCacheRepository
+import com.confused.anikuta.core.designsystem.component.toast.AppToast
+import com.confused.anikuta.core.designsystem.component.toast.AppToastTone
+import com.confused.anikuta.core.content.home.HomeAvailability
+import com.confused.anikuta.core.content.home.HomeCard
+import com.confused.anikuta.core.content.home.HomeCardCodec
+import com.confused.anikuta.core.content.home.HomeFeed
+import com.confused.anikuta.core.content.home.HomeFeedMerge
+import com.confused.anikuta.core.content.home.HomeFeedMode
+import com.confused.anikuta.core.content.home.HomeFeedPlan
+import com.confused.anikuta.core.content.home.HomePool
 import com.confused.anikuta.core.preferences.HomeAirsSource
 import com.confused.anikuta.core.preferences.HomePreferences
+import com.confused.anikuta.core.preferences.SearchPreferences
+import com.confused.anikuta.core.tmdb.TmdbApi
+import com.confused.anikuta.core.trackersimkl.SimklPreferences
 import com.confused.anikuta.core.schedule.ScheduleEntry
 import com.confused.anikuta.core.schedule.ScheduleStore
 import com.confused.anikuta.core.watchprogress.WatchProgress
@@ -17,14 +30,20 @@ import com.confused.anikuta.core.watchprogress.WatchProgressStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -100,6 +119,11 @@ class HomeViewModel(
     private val scheduleStore: ScheduleStore,
     private val contentRepository: ContentRepository,
     private val homePreferences: HomePreferences,
+    // ROUND 186 (CHUNK 3): the home data system - the round-184 source
+    // toggles, the provider layer, the Simkl link state (its pool needs it).
+    private val searchPreferences: SearchPreferences,
+    private val feedProvider: HomeFeedProvider,
+    private val simklPreferences: SimklPreferences,
 ) : ViewModel() {
 
     companion object {
@@ -115,6 +139,9 @@ class HomeViewModel(
     private const val SECTION_FIELD_COVERS = BrowseCacheCodec.SECTION_HOME_FIELD_COVERS
 
         private const val TRENDING_SORT = "TRENDING_DESC"
+
+        /** ROUND 186: the historical home - one AniList pool = the untouched path. */
+        private val DEFAULT_FEEDS = listOf(HomeFeed.ANILIST_TRENDING)
 
         /** The hero carousel size (the handoff: 5 slides — the screen takes the payload's head). */
         const val HERO_COUNT = 5
@@ -169,6 +196,24 @@ class HomeViewModel(
      */
     val trending: StateFlow<List<AniListAnime>> = _trending.asStateFlow()
 
+    // ── ROUND 186 (CHUNK 3): the home data system's state ────────────────────
+
+    /** The live plan - the pools to load + the blocked sources' reasons. */
+    private val _plan = MutableStateFlow<HomeFeedPlan?>(null)
+    val plan: StateFlow<HomeFeedPlan?> = _plan.asStateFlow()
+
+    /** The mood chips (the merged vocabulary); empty = the single-pool home. */
+    private val _genreChips = MutableStateFlow<List<String>>(emptyList())
+    val genreChips: StateFlow<List<String>> = _genreChips.asStateFlow()
+
+    /** The rail's see-all pools; null = the single-pool home (the AniList catalog). */
+    private val _catalogFeeds = MutableStateFlow<List<HomeFeed>?>(null)
+    val catalogFeeds: StateFlow<List<HomeFeed>?> = _catalogFeeds.asStateFlow()
+
+    /** Why the feed section is empty while the home still shows - never a blank. */
+    private val _feedNotice = MutableStateFlow<String?>(null)
+    val feedNotice: StateFlow<String?> = _feedNotice.asStateFlow()
+
     // ── The personal sections ────────────────────────────────────────────────
 
     private val _continueWatching = MutableStateFlow<List<HomeContinueItem>>(emptyList())
@@ -210,40 +255,108 @@ class HomeViewModel(
     val airsSource: StateFlow<HomeAirsSource> = homePreferences.airsSource
 
     init {
-        loadTrending()
+        observeFeed()
         observeContinueWatching()
         observeAirsToday()
         observeSuggestedPool()
     }
 
-    // ── Trending (the EXACT round-148 cache-first loadSection, one section) ──
+    // ── ROUND 186 (CHUNK 3): THE FEED - one collector, two paths ─────────────
+    //
+    // The selection (the mode + the per-mode ids + the round-184 source
+    // toggles) becomes a HomeFeedPlan through the SAME pure planner the
+    // Settings -> Home page screen runs - the two never disagree.
+    //
+    // ONE AniList pool = the historical home: served by the untouched
+    // cache-first path below (byte-identical - the default upgrade is
+    // invisible). TWO OR MORE pools (or any non-AniList pool) = the
+    // multi-pool path: every pool is 6-hour cached under its own key,
+    // fetched in parallel, failure-isolated, and merged by HomeFeedMerge
+    // (the hero scales five per source by rating, the rail round-robins).
 
-    private fun loadTrending() {
+    private fun observeFeed() {
         viewModelScope.launch {
-            val cached = withContext(Dispatchers.IO) {
-                dataCacheRepository.getBrowseCache(SECTION_TRENDING)
+            combine(
+                homePreferences.feedModeFlow,
+                homePreferences.selectedTypesFlow,
+                homePreferences.selectedSourcesFlow,
+                searchPreferences.enabledDataSourcesFlow,
+            ) { mode, types, sources, enabledSources ->
+                FeedSelection(mode, types, sources, enabledSources)
             }
-            var servedFromFreshCache = false
-            if (cached != null) {
-                val cachedAnime = withContext(Dispatchers.IO) {
-                    try {
-                        BrowseCacheCodec.decode(cached.dataJson)
-                    } catch (e: Exception) {
-                        Logger.w(TAG) { "Failed to parse $SECTION_TRENDING cache: ${e.message}" }
-                        emptyList()
-                    }
+                .map { selection ->
+                    val bySource = selection.mode == HomePreferences.FEED_MODE_SOURCE
+                    HomeFeedPlanner.plan(
+                        if (bySource) HomeFeedMode.BY_SOURCE else HomeFeedMode.BY_TYPE,
+                        if (bySource) selection.sources else selection.types,
+                        HomeAvailability(
+                            enabledSources = selection.enabledSources,
+                            tmdbConfigured = TmdbApi.isConfigured,
+                            simklLinked = simklPreferences.isLinked,
+                        ),
+                    )
                 }
-                if (cachedAnime.isNotEmpty()) {
-                    Logger.i(TAG) { "Loaded ${cachedAnime.size} $SECTION_TRENDING from cache" }
-                    onTrending(cachedAnime)
-                    servedFromFreshCache = true
+                .distinctUntilChanged()
+                // collectLatest: a selection change mid-load CANCELS the old
+                // load - a slow pool never lands on top of a newer selection.
+                .collectLatest { plan ->
+                    _plan.value = plan
+                    loadFeed(plan, force = false)
+                }
+        }
+    }
+
+    private data class FeedSelection(
+        val mode: String,
+        val types: Set<String>,
+        val sources: Set<String>,
+        val enabledSources: Set<String>,
+    )
+
+    /** Both triggers ride here - the selection change + the pull-to-refresh. */
+    private suspend fun loadFeed(plan: HomeFeedPlan, force: Boolean) {
+        if (plan.feeds == DEFAULT_FEEDS) {
+            // Leaving the multi-pool mode: the field returns to the library
+            // genres (the pooled covers must not linger under the anime feed)
+            // and the chips return to the screen's own list.
+            if (_catalogFeeds.value != null) {
+                _catalogFeeds.value = null
+                _fieldCovers.value = emptyList()
+                fieldCoversFetched = false
+            }
+            _genreChips.value = emptyList()
+            loadTrendingCacheFirst(force)
+        } else {
+            loadPools(plan, force)
+        }
+    }
+
+    // ── Path 1: the single AniList pool (the round-148 cache-first load) ────
+
+    private suspend fun loadTrendingCacheFirst(force: Boolean) {
+        val cached = withContext(Dispatchers.IO) {
+            dataCacheRepository.getBrowseCache(SECTION_TRENDING)
+        }
+        var servedFromFreshCache = false
+        if (cached != null) {
+            val cachedAnime = withContext(Dispatchers.IO) {
+                try {
+                    BrowseCacheCodec.decode(cached.dataJson)
+                } catch (e: Exception) {
+                    Logger.w(TAG) { "Failed to parse $SECTION_TRENDING cache: ${e.message}" }
+                    emptyList()
                 }
             }
-            if (cached == null || dataCacheRepository.isBrowseCacheExpired(SECTION_TRENDING)) {
-                fetchTrending()
-            } else {
-                settleHome(null, servedFromFreshCache)
+            if (cachedAnime.isNotEmpty()) {
+                Logger.i(TAG) { "Loaded ${cachedAnime.size} $SECTION_TRENDING from cache" }
+                onTrending(cachedAnime)
+                servedFromFreshCache = true
             }
+        }
+        if (force || cached == null || dataCacheRepository.isBrowseCacheExpired(SECTION_TRENDING)) {
+            fetchTrending()
+        } else {
+            settleHome(null, servedFromFreshCache)
         }
     }
 
@@ -282,14 +395,21 @@ class HomeViewModel(
      * home falls to the hard Error state ONLY when the trending fetch settled
      * AND nothing at all loaded (no cached payload AND both personal rails
      * empty). Anything cached → Content; the empty sections don't render.
+     *
+     * ROUND 186: when the feed is empty but the personal rails keep the home
+     * in Content, the reason is SURFACED (the inline notice under the top
+     * bar) - a blank band is never left unexplained.
      */
     private fun settleHome(error: String?, servedSomething: Boolean) {
         if (servedSomething) {
+            _feedNotice.value = null
             promoteOutOfError()
             return
         }
         if (_state.value is HomeState.Loading && !anyContentLoaded()) {
             _state.value = HomeState.Error(error ?: "Failed to load")
+        } else {
+            _feedNotice.value = error?.let { "Couldn't load your feed - $it" }
         }
     }
 
@@ -304,6 +424,124 @@ class HomeViewModel(
         _trending.value.isNotEmpty() ||
             _continueWatching.value.isNotEmpty() ||
             _airsToday.value.isNotEmpty()
+
+    // ── Path 2: the multi-pool feed (ROUND 186) ──────────────────────────────
+
+    /**
+     * The cache pass first (a fresh pool serves with zero network), then the
+     * stale pools in PARALLEL - one pool's failure never blanks the others
+     * (it is logged with its feed name and reported on the notice/toast).
+     */
+    private suspend fun loadPools(plan: HomeFeedPlan, force: Boolean) {
+        val today = todayString()
+        val pools = LinkedHashMap<HomeFeed, HomePool>()
+        val stale = mutableListOf<HomeFeed>()
+        withContext(Dispatchers.IO) {
+            for (feed in plan.feeds) {
+                val key = feed.cacheKey(today)
+                val entry = dataCacheRepository.getBrowseCache(key)
+                val cards = HomeCardCodec.decode(entry?.dataJson)
+                if (!force && entry != null && cards.isNotEmpty() && !entry.isExpired) {
+                    Logger.i(TAG) { "${feed.name}: ${cards.size} rows from cache" }
+                    pools[feed] = HomePool(feed, cards)
+                } else {
+                    stale += feed
+                }
+            }
+        }
+        _catalogFeeds.value = plan.feeds
+        if (pools.isNotEmpty()) applyPools(plan, pools.values.toList(), emptyList())
+
+        if (stale.isEmpty()) return
+        _isRefreshing.value = true
+        try {
+            val results = coroutineScope {
+                stale.map { feed ->
+                    async {
+                        feed to runCatching { feedProvider.fetch(feed, today) }
+                            .onFailure { if (it is CancellationException) throw it }
+                    }
+                }.awaitAll()
+            }
+            val failures = mutableListOf<String>()
+            for ((feed, result) in results) {
+                result.fold(
+                    onSuccess = { cards ->
+                        logPoolResult(feed, cards.size)
+                        if (cards.isNotEmpty()) {
+                            pools[feed] = HomePool(feed, cards)
+                            cachePool(feed, today, cards)
+                        }
+                    },
+                    onFailure = { e ->
+                        Logger.e(TAG, e) { "${feed.name} pool failed: ${e.message}" }
+                        failures += "${feed.source.label} (${e.message ?: "failed"})"
+                    },
+                )
+            }
+            applyPools(plan, pools.values.toList(), failures)
+        } finally {
+            _isRefreshing.value = false
+        }
+    }
+
+    private suspend fun cachePool(feed: HomeFeed, today: String, cards: List<HomeCard>) {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                dataCacheRepository.upsertBrowseCache(feed.cacheKey(today), HomeCardCodec.encode(cards))
+            }.onFailure { e -> Logger.w(TAG) { "${feed.name} cache write failed: ${e.message}" } }
+        }
+    }
+
+    /**
+     * The pools -> the sections. The pools arrive in the PLAN's order (the
+     * priority). Empty pools are hidden; the vocabulary, the hero, the rail
+     * and the field all derive from the SAME merged pools.
+     */
+    private fun applyPools(
+        plan: HomeFeedPlan,
+        loaded: List<HomePool>,
+        failures: List<String>,
+    ) {
+        val pools = loaded.filter { it.cards.isNotEmpty() }
+        if (pools.isEmpty()) {
+            // Nothing from any pool: the feed section goes away (never a
+            // blank hero) and the home says WHY - the full-screen Error when
+            // nothing else is on screen, the inline notice otherwise.
+            _trending.value = emptyList()
+            _fieldCovers.value = emptyList()
+            val reasons = (
+                plan.issues.map { "${it.source.label} ${it.message}" } + failures
+                ).distinct().joinToString(" · ")
+            _feedNotice.value = "Couldn't load your feed" +
+                (if (reasons.isBlank()) "" else " - $reasons") +
+                ". Check Settings - Home page."
+            if (anyContentLoaded()) {
+                _state.value = HomeState.Content
+            } else {
+                _state.value = HomeState.Error(_feedNotice.value!!)
+            }
+            Logger.w(TAG) { "no pool contributed: ${_feedNotice.value}" }
+            return
+        }
+        _feedNotice.value = null
+        _genreChips.value = HomeFeedMerge.genreChips(pools, MOOD_GENRES)
+        val ranked = HomeFeedMerge.ranked(pools)
+        onTrending(ranked.map { it.toAniListAnime() })
+        // The field follows the POOLS (spec H-3 - no stale anime covers).
+        _fieldCovers.value = HomeFeedMerge.fieldSample(pools)
+            .map { HomeFieldCover(anilistId = it.packedAnimeId, url = it.coverUrl) }
+        Logger.i(TAG) {
+            "feed: ${pools.size} pools, ${ranked.size} cards" + (if (failures.isEmpty()) "" else ", ${failures.size} failed")
+        }
+        if (failures.isNotEmpty()) {
+            AppToast.show("Some sources didn't load: ${failures.joinToString(", ")}", AppToastTone.NEUTRAL, durationMillis = 3600L)
+        }
+    }
+
+    /** The local date as yyyy-MM-dd (the TV lineup pool's cache key). */
+    private fun todayString(): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
 
     // ── Continue watching (the user's rules + the round-148 enrichment) ──────
 
@@ -631,6 +869,9 @@ class HomeViewModel(
      * as a param, no refetch on the way back.
      */
     private fun loadFieldCovers(force: Boolean = false) {
+        // ROUND 186: the multi-pool feed OWNS the field (the covers derive
+        // from the pools - spec H-3, no stale anime covers, no genre fetch).
+        if (_catalogFeeds.value != null) return
         if (fieldCoversFetched && !force) return
         fieldCoversFetched = true
         viewModelScope.launch {
@@ -717,7 +958,10 @@ class HomeViewModel(
      * airs source re-fetches through the reload token.
      */
     fun refresh() {
-        viewModelScope.launch { fetchTrending() }
+        // ROUND 186: both paths re-pull through the one entry (the plan is
+        // null only before the collector's first emission - its own load
+        // is in flight then, so there is nothing to force).
+        _plan.value?.let { plan -> viewModelScope.launch { loadFeed(plan, force = true) } }
         viewModelScope.launch {
             _suggestedPool.value = withContext(Dispatchers.IO) { buildSuggestedPool() }
             _suggestedRefreshToken.value += 1
