@@ -66,6 +66,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * The About & Updates screen — reached from Settings → "About & Updates"
@@ -543,7 +544,7 @@ fun AboutScreen(
                         if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else listState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                    backgroundColor = MaterialTheme.colorScheme.headerScrim,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

@@ -58,6 +58,7 @@ import com.confused.anikuta.core.notifications.NotificationConfig
 import com.confused.anikuta.core.notifications.TriggerState
 import org.koin.compose.viewmodel.koinViewModel
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * Dedicated per-anime notification config page (Phase NOTIF — UI).
@@ -153,7 +154,7 @@ fun NotificationsLibraryScreen(
                         if (lazyListState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else lazyListState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                    backgroundColor = MaterialTheme.colorScheme.headerScrim,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

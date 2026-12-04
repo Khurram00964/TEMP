@@ -69,6 +69,7 @@ import com.confused.anikuta.core.designsystem.theme.Motion
 import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import kotlinx.coroutines.delay
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 // ════════════════════════════════════════════════════════════════════════════
 //  PAGE 3 of 5 — THE DEDICATED RUN PAGE (round 84, D-583; reworked round 85).
@@ -698,7 +699,7 @@ fun TestingRunScreen(
                         if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else listState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                    backgroundColor = MaterialTheme.colorScheme.headerScrim,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

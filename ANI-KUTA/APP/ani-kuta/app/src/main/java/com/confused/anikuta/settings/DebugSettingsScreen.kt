@@ -40,6 +40,7 @@ import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import com.confused.anikuta.core.preferences.DebugPreferences
 import org.koin.compose.koinInject
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * Task 57 (round 17) — the dedicated Debug page (Settings → Debug → "Debug options").
@@ -210,7 +211,7 @@ fun DebugSettingsScreen(
                         if (lazyListState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else lazyListState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                    backgroundColor = MaterialTheme.colorScheme.headerScrim,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

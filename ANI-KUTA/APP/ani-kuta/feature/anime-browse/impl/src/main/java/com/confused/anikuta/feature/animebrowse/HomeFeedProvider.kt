@@ -151,13 +151,17 @@ class HomeFeedProvider(
                 rows.map { it.toHomeCard(feed.type ?: HomeType.ANIME) }
             }
             HomeSource.TMDB -> {
-                val id = tmdbGenreId(genre) ?: return emptyList()
+                val movieId = tmdbGenreId(genre, tv = false)
+                val tvId = tmdbGenreId(genre, tv = true)
+                if (movieId == null && tvId == null) return emptyList()
                 val items = when (feed) {
                     HomeFeed.TMDB_TRENDING_ALL ->
-                        tmdbApi.discoverByGenre("movie", id, page) + tmdbApi.discoverByGenre("tv", id, page)
-                    HomeFeed.TMDB_TRENDING_MOVIES -> tmdbApi.discoverByGenre("movie", id, page)
+                        (if (movieId != null) tmdbApi.discoverByGenre("movie", movieId, page) else emptyList()) +
+                            (if (tvId != null) tmdbApi.discoverByGenre("tv", tvId, page) else emptyList())
+                    HomeFeed.TMDB_TRENDING_MOVIES ->
+                        if (movieId != null) tmdbApi.discoverByGenre("movie", movieId, page) else emptyList()
                     HomeFeed.TMDB_WESTERN_TV -> tmdbApi.discoverTv(
-                        originCountries = WESTERN_ORIGINS.joinToString("|"), withGenre = id, page = page,
+                        originCountries = WESTERN_ORIGINS.joinToString("|"), withGenre = tvId, page = page,
                     )
                     HomeFeed.TMDB_DONGHUA_TV -> tmdbApi.discoverTv(
                         originCountries = "CN",
@@ -168,13 +172,13 @@ class HomeFeedProvider(
                     HomeFeed.TMDB_CN_DRAMA -> tmdbApi.discoverTv(
                         originCountries = "CN",
                         withoutGenre = TmdbApi.GENRE_ANIMATION,
-                        withGenre = id,
+                        withGenre = tvId,
                         page = page,
                     )
                     HomeFeed.TMDB_KR_DRAMA -> tmdbApi.discoverTv(
                         originCountries = "KR",
                         withoutGenre = TmdbApi.GENRE_ANIMATION,
-                        withGenre = id,
+                        withGenre = tvId,
                         page = page,
                     )
                     else -> emptyList()
@@ -196,7 +200,27 @@ private val TMDB_GENRE_IDS: Map<String, Int> = buildMap {
     put("suspense", 53)
 }
 
-private fun tmdbGenreId(label: String): Int? = TMDB_GENRE_IDS[label.trim().lowercase()]
+/**
+ * ROUND 189: the merged genre index speaks ONE vocabulary ("Action", "Sci-Fi",
+ * "War", "Adventure") - TMDB files those under combined TV ids. The TV map
+ * resolves the same label to its TV id, so a merged grid opens every kind.
+ */
+private val TMDB_TV_GENRE_IDS: Map<String, Int> = buildMap {
+    TmdbApi.GENRE_NAMES.forEach { (id, name) -> put(name.lowercase(), id) }
+    put("sci-fi", 10765)
+    put("fantasy", 10765)
+    put("sci-fi & fantasy", 10765)
+    put("action", 10759)
+    put("adventure", 10759)
+    put("action & adventure", 10759)
+    put("war", 10768)
+    put("war & politics", 10768)
+}
+
+private fun tmdbGenreId(label: String, tv: Boolean): Int? {
+    val key = label.trim().lowercase()
+    return (if (tv) TMDB_TV_GENRE_IDS else TMDB_GENRE_IDS)[key]
+}
 
 // ── The row mappers (provider model -> HomeCard) ────────────────────────────
 

@@ -258,7 +258,8 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                 com.confused.anikuta.error.BootWatchdog.firstFrameRendered()
             }
             val prefs = koinInject<ThemePreferences>()
-            val backgroundStyle = prefs.backgroundStyle.value
+            // ROUND 189: AMOLED black WINS - the field is off while it is on.
+            val backgroundStyle = effectiveBackgroundStyle(prefs)
             // ROUND 188: the ONE hoisted content colour (see AmbientContentState).
             val ambientContent = androidx.compose.runtime.remember {
                 com.confused.anikuta.core.designsystem.theme.AmbientContentState()
@@ -1319,6 +1320,14 @@ fun AppRoot() {
                 // ROUND 147 (the device report): the theme step's AMOLED row —
                 // live-applied, dark-only (the step hides it in light mode).
                 amoledOn = themePreferencesForOnboarding.amoled.value,
+                // ROUND 189: the background choice in the theme step (AMBIENT / NORMAL).
+                backgroundOn = themePreferencesForOnboarding.backgroundStyle.value !=
+                    com.confused.anikuta.core.designsystem.theme.BackgroundStyle.NORMAL,
+                onBackgroundSelected = { on ->
+                    themePreferencesForOnboarding.setBackgroundStyle(
+                        if (on) com.confused.anikuta.core.designsystem.theme.BackgroundStyle.AMBIENT else com.confused.anikuta.core.designsystem.theme.BackgroundStyle.NORMAL,
+                    )
+                },
                 onAmoledSelected = { themePreferencesForOnboarding.setAmoled(it) },
                 appVersion = remember {
                     runCatching {
@@ -3606,11 +3615,12 @@ private fun isDownloadFolderReady(
 @Composable
 private fun AmbientNavBackground(currentKey: Any?) {
     val prefs = koinInject<ThemePreferences>()
-    val style = prefs.backgroundStyle.value
+    val style = effectiveBackgroundStyle(prefs)
     if (style == com.confused.anikuta.core.designsystem.theme.BackgroundStyle.NORMAL) return
 
     val accent = MaterialTheme.colorScheme.primary
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val base = MaterialTheme.colorScheme.background
+    val dark = base.luminance() < 0.5f
     val content = com.confused.anikuta.core.designsystem.theme.LocalAmbientContent.current
     val focus = if (currentKey is AnimeBrowseKey || currentKey is AnimeDetailsKey) {
         com.confused.anikuta.core.designsystem.theme.AmbientFocus.TOP
@@ -3626,5 +3636,21 @@ private fun AmbientNavBackground(currentKey: Any?) {
         contentB = content.secondary,
         dark = dark,
     )
-    com.confused.anikuta.core.designsystem.theme.AmbientBackground(spec = spec)
+    // ROUND 189: the spec rides down so a pinned header can wear the field's
+    // own colour (ColorScheme.headerScrim).
+    androidx.compose.runtime.CompositionLocalProvider(com.confused.anikuta.core.designsystem.theme.LocalAmbientSpec provides spec) {
+        com.confused.anikuta.core.designsystem.theme.AmbientBackground(spec = spec, base = base)
+    }
 }
+
+/**
+ * ROUND 189 (the user's word): with "AMOLED black surfaces" on the background
+ * style is OFF and rests on Normal until AMOLED is turned off again. (The
+ * custom palette ignores AMOLED by design - there the pick still applies.)
+ */
+private fun effectiveBackgroundStyle(prefs: ThemePreferences): com.confused.anikuta.core.designsystem.theme.BackgroundStyle =
+    if (prefs.amoled.value && prefs.accentPreset.value != com.confused.anikuta.core.designsystem.theme.AccentPreset.CUSTOM) {
+        com.confused.anikuta.core.designsystem.theme.BackgroundStyle.NORMAL
+    } else {
+        prefs.backgroundStyle.value
+    }

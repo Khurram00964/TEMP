@@ -58,6 +58,7 @@ import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import org.koin.compose.koinInject
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * Phase 4: Extension Detail screen.
@@ -276,7 +277,7 @@ fun ExtensionDetailScreen(
                         if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else listState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                    backgroundColor = MaterialTheme.colorScheme.headerScrim,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
                 }

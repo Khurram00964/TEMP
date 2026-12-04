@@ -70,6 +70,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * The CloudStream PLUGIN detail page (session 3, device round 2: "when the user
@@ -493,7 +494,7 @@ fun CloudstreamPluginDetailScreen(
                             if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                             else listState.firstVisibleItemScrollOffset.toFloat()
                         },
-                        backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                        backgroundColor = MaterialTheme.colorScheme.headerScrim,
                         modifier = Modifier.align(Alignment.TopCenter),
                     )
                 }

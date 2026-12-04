@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.confused.anikuta.core.designsystem.theme.Motion
 import com.confused.anikuta.core.designsystem.theme.RobotoFamily
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * The collapsing top bar for the Search screen — title + source toggle + search
@@ -126,7 +127,8 @@ fun SearchTopBar(
     var showSortDropdown by remember { mutableStateOf(false) }
 
     Surface(
-        color = MaterialTheme.colorScheme.background,
+        // ROUND 189: was opaque - the search page's top read separate from its body.
+        color = MaterialTheme.colorScheme.headerScrim,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(

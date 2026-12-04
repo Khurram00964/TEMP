@@ -50,6 +50,7 @@ import com.confused.anikuta.core.playbackcache.PlaybackCachePreferences
 import com.confused.anikuta.core.playbackcache.PlaybackCacheStore
 import org.koin.compose.viewmodel.koinViewModel
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * Video caching settings screen (Video Caching plan — PLAN.md Part A + Session-2 addendum).
@@ -203,7 +204,7 @@ fun VideoCachingScreen(
                         if (lazyListState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else lazyListState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                    backgroundColor = MaterialTheme.colorScheme.headerScrim,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

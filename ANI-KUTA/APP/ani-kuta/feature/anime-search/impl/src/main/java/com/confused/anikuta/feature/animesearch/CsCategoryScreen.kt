@@ -60,6 +60,7 @@ import com.confused.anikuta.core.preferences.AppPreferences
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * Task 61 (round 21 — the category subpages): one CloudStream provider
@@ -146,7 +147,7 @@ fun CsCategoryScreen(
                     if (gridState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                     else gridState.firstVisibleItemScrollOffset.toFloat()
                 },
-                backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                backgroundColor = MaterialTheme.colorScheme.headerScrim,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }

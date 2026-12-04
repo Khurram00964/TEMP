@@ -68,6 +68,7 @@ import com.confused.anikuta.data.extension.repo.RepoVerificationResult
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * Extension Repo Settings screen — add / list / delete repositories for BOTH
@@ -200,7 +201,7 @@ fun ExtensionRepoSettingsScreen(
                         if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else listState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                    backgroundColor = MaterialTheme.colorScheme.headerScrim,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

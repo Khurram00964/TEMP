@@ -31,6 +31,7 @@ import com.confused.anikuta.core.designsystem.component.MoreSectionLabel
 import com.confused.anikuta.core.designsystem.component.ScrollBlurOverlay
 import org.koin.compose.koinInject
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * The "More" screen — a list of secondary entries grouped by section.
@@ -177,7 +178,7 @@ fun MoreScreen(
                         if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else listState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                    backgroundColor = MaterialTheme.colorScheme.headerScrim,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

@@ -71,6 +71,7 @@ import com.confused.anikuta.core.designsystem.theme.Motion
 import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import com.confused.anikuta.feature.extensionssettings.matchesSearch
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 // ════════════════════════════════════════════════════════════════════════════
 //  PAGE 2 of 5 — PER-SYSTEM TARGET LIST (round 84, D-583; reworked round 85).
@@ -338,7 +339,7 @@ fun TestingTargetListScreen(
                         if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else listState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                    backgroundColor = MaterialTheme.colorScheme.headerScrim,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

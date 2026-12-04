@@ -46,6 +46,7 @@ import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import org.koin.compose.viewmodel.koinViewModel
 import java.util.concurrent.TimeUnit
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 private const val TAG = "Anikuta:Feature:Updates"
 
@@ -314,7 +315,7 @@ fun UpdatesScreen(
                         if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else listState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                    backgroundColor = MaterialTheme.colorScheme.headerScrim,
                     enabled = selectedTab == 0,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )

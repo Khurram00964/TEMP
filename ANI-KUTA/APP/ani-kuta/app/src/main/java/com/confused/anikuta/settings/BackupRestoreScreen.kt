@@ -71,6 +71,7 @@ import java.util.Locale
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * The Backup & restore settings page (round 134, D-816; rebuilt for the
@@ -553,7 +554,7 @@ fun BackupRestoreScreen(
                     if (lazyListState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                     else lazyListState.firstVisibleItemScrollOffset.toFloat()
                 },
-                backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                backgroundColor = MaterialTheme.colorScheme.headerScrim,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }

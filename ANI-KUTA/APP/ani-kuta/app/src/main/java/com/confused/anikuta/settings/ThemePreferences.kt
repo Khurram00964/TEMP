@@ -61,10 +61,10 @@ class ThemePreferences(private val store: PreferenceStore) {
      */
     val customTheme = mutableStateOf(loadCustomTheme())
 
-    // ROUND 188: the background system - NORMAL (the historical solid look,
-    // the default) / AMBIENT / CONTENT. The design: IMPROVEMENTS-TO-DO-2/12.
+    // ROUND 188/189: the background system - AMBIENT (the DEFAULT since round
+    // 189 - the user's order) / CONTENT / NORMAL (the historical solid look). The design: IMPROVEMENTS-TO-DO-2/12.
     val backgroundStyle = mutableStateOf(
-        runCatching { BackgroundStyle.valueOf(store.getString(KEY_BACKGROUND_STYLE, BackgroundStyle.NORMAL.name)) }
+        runCatching { BackgroundStyle.valueOf(store.getString(KEY_BACKGROUND_STYLE, BackgroundStyle.AMBIENT.name)) }
             .getOrDefault(BackgroundStyle.NORMAL)
     )
 

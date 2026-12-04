@@ -83,6 +83,7 @@ import com.confused.anikuta.settings.search.SettingsSearchResult
 import com.confused.anikuta.settings.search.rememberSettingsAnchorScroll
 import org.koin.compose.koinInject
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * The Settings hub screen — reached by tapping "Settings" in MoreScreen.
@@ -495,7 +496,7 @@ fun SettingsScreen(
                         if (lazyListState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else lazyListState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                    backgroundColor = MaterialTheme.colorScheme.headerScrim,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

@@ -115,6 +115,7 @@ import androidx.compose.material.icons.filled.CheckCircle  // Phase WP
 import androidx.compose.material.icons.filled.Star  // Phase 4
 import androidx.compose.material.icons.filled.StarBorder  // Phase 4
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * Details screen — complete UI overhaul matching the old project's design.
@@ -1857,7 +1858,7 @@ fun DetailsScreen(
                             if (lazyListState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                             else lazyListState.firstVisibleItemScrollOffset.toFloat()
                         },
-                        backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                        backgroundColor = MaterialTheme.colorScheme.headerScrim,
                         modifier = Modifier.align(Alignment.TopCenter),
                     )
 

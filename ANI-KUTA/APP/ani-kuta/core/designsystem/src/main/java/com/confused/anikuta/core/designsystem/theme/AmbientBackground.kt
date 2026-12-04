@@ -5,6 +5,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -19,42 +20,72 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import coil3.imageLoader
 import com.confused.anikuta.core.common.Logger
 import com.confused.anikuta.core.designsystem.color.CoverColorExtractor
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.hypot
+import kotlin.math.sin
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
 /**
- * ROUND 188: WHERE the ambient field is concentrated. [TOP] (home + details):
- * both glows live in the top of the screen and the lists below stay calm.
- * [FULL]: the welcome screen's layout - the accent above, the ember below.
+ * ROUND 189 (the v1.1.124 device report - "it only looked good on the very
+ * first screen"): WHERE the field is concentrated. The field is TOP-anchored
+ * on every screen (one wash rolling down from the top edge - it reads as one
+ * intentional surface under a pinned header, never a blob stranded under a
+ * list row). [TOP] (home + details) is the stronger, hero-only variant;
+ * [FULL] adds a quiet second glow in the opposite bottom corner.
  */
 enum class AmbientFocus { FULL, TOP }
 
 /**
- * ROUND 188: what the painter draws - a pure value, so a change of ANY field
- * is a crossfade between two stable compositions (never a pop).
+ * ROUND 188/189: what the painter draws - a pure value, so a change of ANY
+ * field is a crossfade between two stable compositions (never a pop).
  *
- * @param glowA / glowB the two glow colours (alpha included).
- * @param ax / ay the accent glow's anchor (fractions of the size).
- * @param bx / by the second glow's anchor.
- * @param radiusA / radiusB the radii, as fractions of the WIDTH.
+ * The field is ANALYTIC: every colour it shows is
+ * `base`, then glow A, then glow B, each a linear falloff from its anchor to
+ * its radius. [colorAt] evaluates that same formula, so a pinned header can
+ * wear EXACTLY the colour of the field behind it (see [headerScrim]).
+ *
+ * @param hueA / alphaA the top wash (the accent, or the content colour).
+ * @param ax the top wash's horizontal anchor (a fraction of the width);
+ *           `ay` / the radii are fixed by [ambientSpec].
+ * @param hueB / alphaB the bottom-corner glow (alpha 0 = none).
+ * @param bx its horizontal anchor.
  */
 data class AmbientSpec(
-    val glowA: Color,
-    val glowB: Color,
+    val hueA: Color,
+    val alphaA: Float,
     val ax: Float,
-    val ay: Float,
+    val hueB: Color,
+    val alphaB: Float,
     val bx: Float,
-    val by: Float,
     val radiusA: Float,
     val radiusB: Float,
-)
+) {
+    /** The anchor rows, as fractions of the height (the wash hangs from above the top edge). */
+    private val ay: Float get() = -0.10f
+    private val by: Float get() = 1.02f
 
-/** The welcome screen's warm ember - the second glow under [BackgroundStyle.AMBIENT]. */
+    /** The field's colour at a point (px), the painter's own formula. */
+    fun colorAt(base: Color, w: Float, h: Float, x: Float, y: Float): Color {
+        val radiusAPx = w * radiusA
+        val radiusBPx = w * radiusB
+        val tA = (1f - hypot(x - w * ax, y - h * ay) / radiusAPx).coerceIn(0f, 1f)
+        val tB = (1f - hypot(x - w * bx, y - h * by) / radiusBPx).coerceIn(0f, 1f)
+        val withA = lerp(base, hueA, alphaA * tA)
+        return lerp(withA, hueB, alphaB * tB)
+    }
+}
+
+/** The welcome screen's warm ember - the bottom glow under [BackgroundStyle.AMBIENT]. */
 private val EMBER = Color(0xFFFF7A5C)
 
 /** The seed -> a stable 0..1 value (an integer mix - no allocations, no sin). */
@@ -72,10 +103,10 @@ private fun range(seed: Int, salt: Int, from: Float, to: Float) =
     from + (to - from) * ambientHash01(seed, salt)
 
 /**
- * ROUND 188: the seed + the colours -> the composition. Pure, deterministic:
- * the same screen composes the same field every time; another screen sits
- * somewhere else. Alphas follow the welcome backdrop (20% / 10% on dark) -
- * light mode keeps the hues at 60% of that (a tinted paper).
+ * ROUND 189: the seed + the colours -> the composition. Pure, deterministic:
+ * the same screen composes the same field every time; another screen's wash
+ * hangs from somewhere else along the top edge. Light mode keeps the hues at
+ * 55% of the dark alpha (a tinted paper, not neon).
  */
 fun ambientSpec(
     style: BackgroundStyle,
@@ -88,32 +119,69 @@ fun ambientSpec(
 ): AmbientSpec {
     val fromContent = style == BackgroundStyle.CONTENT && contentA != null
     val hueA = if (fromContent) contentA!! else accent
-    val hueB = when {
-        fromContent -> contentB ?: contentA!!
-        else -> EMBER
+    val light = if (dark) 1f else 0.55f
+    // A content colour is the POINT of the CONTENT style - it leads clearly.
+    val lead = when {
+        focus == AmbientFocus.TOP -> 0.30f
+        fromContent -> 0.34f
+        else -> 0.26f
     }
-    val light = if (dark) 1f else 0.6f
-    val top = focus == AmbientFocus.TOP
-    val boost = if (top) 1.25f else 1f
+    val ax = range(seed, 1, 0.2f, 0.8f)
     return AmbientSpec(
-        glowA = hueA.copy(alpha = (0.20f * boost * light).coerceAtMost(0.30f)),
-        glowB = hueB.copy(alpha = (0.10f * boost * light).coerceAtMost(0.20f)),
-        ax = range(seed, 1, 0.15f, 0.85f),
-        ay = if (top) range(seed, 2, 0.12f, 0.22f) else range(seed, 2, 0.18f, 0.34f),
-        bx = range(seed, 3, 0.15f, 0.85f),
-        by = if (top) range(seed, 4, 0.22f, 0.34f) else range(seed, 4, 0.62f, 0.84f),
-        radiusA = range(seed, 5, if (top) 0.62f else 0.50f, if (top) 0.78f else 0.65f),
-        radiusB = range(seed, 6, if (top) 0.48f else 0.42f, if (top) 0.60f else 0.55f),
+        hueA = hueA,
+        alphaA = lead * light,
+        ax = ax,
+        hueB = if (fromContent) (contentB ?: contentA!!) else EMBER,
+        // The TOP variant is the hero's own wash - no second glow under the lists.
+        alphaB = if (focus == AmbientFocus.TOP || (fromContent && contentB == null)) 0f else 0.10f * light,
+        bx = (1.15f - ax).coerceIn(0.1f, 0.9f),
+        radiusA = if (focus == AmbientFocus.TOP) 1.10f else range(seed, 5, 0.95f, 1.15f),
+        radiusB = 0.80f,
+    )
+}
+
+/** The field behind the current screen (null = NORMAL, or outside the app root). */
+val LocalAmbientSpec = staticCompositionLocalOf<AmbientSpec?> { null }
+
+/**
+ * ROUND 189 - THE FIX for "the blur effect at the top got affected badly":
+ * the colour a PINNED HEADER zone wears to blend into the field behind it.
+ * Under NORMAL it is the scheme background (the historical look); under an
+ * ambient style it is the field's own colour just under the top edge - so a
+ * header scrim continues the field instead of cutting it. A scrim gradient
+ * built from this colour fades from the field's colour to transparent.
+ */
+val ColorScheme.headerScrim: Color
+    @Composable
+    get() = fieldColorAt(fractionY = 0.06f)
+
+/**
+ * ROUND 189: the field's colour at a point of the SCREEN (the horizontal
+ * centre, the given fraction of the height) - the scrim colour for a pinned
+ * zone that sits lower (a bar under a hero passes its own fraction).
+ */
+@Composable
+fun ColorScheme.fieldColorAt(fractionY: Float): Color {
+    if (LocalBackgroundStyle.current == BackgroundStyle.NORMAL) return background
+    val spec = LocalAmbientSpec.current ?: return background
+    val size = LocalWindowInfo.current.containerSize
+    if (size.width <= 0 || size.height <= 0) return background
+    return spec.colorAt(
+        base = background,
+        w = size.width.toFloat(),
+        h = size.height.toFloat(),
+        x = size.width * 0.5f,
+        y = size.height * fractionY,
     )
 }
 
 /**
- * ROUND 188: the ambient field. ONE instance at the app's root, over the
+ * ROUND 188/189: the ambient field. ONE instance at the app's root, over the
  * opaque base the root already paints. Two layers of motion:
- * - the breathe: the welcome screen's 26s/19s orbits. ONE clock, advanced by
- *   the frame clock, read ONLY in the draw phase (draw invalidation alone -
- *   no recomposition, no remeasure; the per-frame delta is clamped so a
- *   backgrounded app resumes where it paused);
+ * - the breathe: the wash's strength swells and settles on a 9s sine. ONE
+ *   clock, advanced by the frame clock, read ONLY in the draw phase (draw
+ *   invalidation alone - no recomposition, no remeasure; the per-frame delta
+ *   is clamped so a backgrounded app resumes where it paused);
  * - the shift: a new [spec] crossfades in (the page settles, the light
  *   keeps gliding).
  *
@@ -122,6 +190,7 @@ fun ambientSpec(
 @Composable
 fun AmbientBackground(
     spec: AmbientSpec,
+    base: Color,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -151,7 +220,6 @@ fun AmbientBackground(
         }
     }
 
-    val twoPi = 2f * Math.PI.toFloat()
     Crossfade(
         targetState = spec,
         animationSpec = tween(Motion.DurationSharedFlight + 100, easing = androidx.compose.animation.core.FastOutSlowInEasing),
@@ -162,33 +230,33 @@ fun AmbientBackground(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    val t = timeSec
+                    val breathe = 1f + 0.08f * sin(timeSec * 2f * Math.PI.toFloat() / 9f)
                     val w = size.width
                     val h = size.height
-                    val ax = w * (current.ax + 0.06f * kotlin.math.sin(t * twoPi / 26f))
-                    val ay = h * (current.ay + 0.05f * kotlin.math.cos(t * twoPi / 26f))
-                    val bx = w * (current.bx + 0.05f * kotlin.math.sin(t * twoPi / 19f))
-                    val by = h * (current.by + 0.05f * kotlin.math.cos(t * twoPi / 19f))
+                    val ax = Offset(w * current.ax, h * (-0.10f))
                     val radiusA = w * current.radiusA
-                    val radiusB = w * current.radiusB
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(current.glowA, Color.Transparent),
-                            center = Offset(ax, ay),
+                            colors = listOf(current.hueA.copy(alpha = current.alphaA * breathe), Color.Transparent),
+                            center = ax,
                             radius = radiusA,
                         ),
                         radius = radiusA,
-                        center = Offset(ax, ay),
+                        center = ax,
                     )
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(current.glowB, Color.Transparent),
-                            center = Offset(bx, by),
+                    if (current.alphaB > 0f) {
+                        val bx = Offset(w * current.bx, h * 1.02f)
+                        val radiusB = w * current.radiusB
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(current.hueB.copy(alpha = current.alphaB * breathe), Color.Transparent),
+                                center = bx,
+                                radius = radiusB,
+                            ),
                             radius = radiusB,
-                        ),
-                        radius = radiusB,
-                        center = Offset(bx, by),
-                    )
+                            center = bx,
+                        )
+                    }
                 },
         )
     }
@@ -231,30 +299,32 @@ val LocalAmbientContent = staticCompositionLocalOf { AmbientContentState() }
 
 private const val AMBIENT_TAG = "Anikuta:Core:DesignSystem:Ambient"
 private const val BIND_SAMPLE = 6
-private const val EXTRACT_TIMEOUT_MS = 4_000L
+private const val EXTRACT_TIMEOUT_MS = 6_000L
 
-/** The extraction memo (url -> ARGB) - scrolling a grid never re-extracts. */
-// url -> ARGB (an access-ordered map capped at CACHE_MAX; a failure is the
-// sentinel AMBIENT_FAILED - alpha 1 is never a valid accent).
+/**
+ * ROUND 189 - THE FIX for "content mode just used the same ambient look":
+ * the round-188 memo cached a TIMED-OUT extraction as a permanent failure,
+ * so a slow first load left the field on the accent forever. Only a definite
+ * "no swatch" is memoised now; a timeout is retried on the next bind. The
+ * memo itself (url -> ARGB) is an access-ordered map capped at CACHE_MAX.
+ */
 private const val CACHE_MAX = 64
-private val AMBIENT_FAILED = 1
 private val ambientColorCache = LinkedHashMap<String, Int>(16, 0.75f, true)
-private val ambientExtractMutex = Mutex()
+private val ambientCacheMutex = Mutex()
 
 private suspend fun ambientExtract(context: android.content.Context, url: String): Color? {
-    val cached = ambientExtractMutex.withLock { ambientColorCache[url] }
-    if (cached != null) {
-        return if (cached == AMBIENT_FAILED) null else Color(cached.toLong() and 0xFFFFFFFFL)
-    }
+    ambientCacheMutex.withLock { ambientColorCache[url] }?.let { return Color(it.toLong() and 0xFFFFFFFFL) }
     val argb: Int? = withTimeoutOrNull(EXTRACT_TIMEOUT_MS) {
         CoverColorExtractor(context, context.imageLoader).extract(url)
     }
-    ambientExtractMutex.withLock {
-        ambientColorCache[url] = argb ?: AMBIENT_FAILED
-        if (ambientColorCache.size > CACHE_MAX) {
-            val eldest = ambientColorCache.keys.iterator()
-            eldest.next()
-            eldest.remove()
+    if (argb != null) {
+        ambientCacheMutex.withLock {
+            ambientColorCache[url] = argb
+            if (ambientColorCache.size > CACHE_MAX) {
+                val eldest = ambientColorCache.keys.iterator()
+                eldest.next()
+                eldest.remove()
+            }
         }
     }
     return argb?.let { Color(it.toLong() and 0xFFFFFFFFL) }
@@ -264,8 +334,7 @@ private suspend fun ambientExtract(context: android.content.Context, url: String
  * ROUND 188: binds a list's covers to the ambient field under
  * [BackgroundStyle.CONTENT]. The first two covers of the first [BIND_SAMPLE]
  * that yield a swatch become the field's colours; an empty or colourless list
- * falls back to the accent (the AMBIENT look). Extraction is cached, so
- * scrolling never re-extracts; a bind re-runs only when those urls change.
+ * falls back to the accent (the AMBIENT look). The lookups run in parallel.
  * No-op under the other styles.
  */
 @Composable
@@ -284,10 +353,8 @@ fun AmbientContentBinder(coverUrls: List<String?>) {
         token?.let { state.clear(it) }
         token = null
         if (style != BackgroundStyle.CONTENT || head.isEmpty()) return@LaunchedEffect
-        val found = mutableListOf<Color>()
-        for (url in head) {
-            ambientExtract(context, url)?.let { found += it }
-            if (found.size == 2) break
+        val found = coroutineScope {
+            head.map { url -> async { ambientExtract(context, url) } }.awaitAll().filterNotNull()
         }
         if (found.isEmpty()) {
             Logger.d(AMBIENT_TAG) { "bind: no cover colour in ${head.size} covers - the accent stays" }

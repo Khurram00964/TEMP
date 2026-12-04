@@ -68,6 +68,7 @@ import java.util.Locale
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * Task 54 (round 14) — the CloudStream watch PAGE (minimized mode).
@@ -914,7 +915,7 @@ internal fun CsWatchPage(
                     if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                     else listState.firstVisibleItemScrollOffset.toFloat()
                 },
-                backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                backgroundColor = MaterialTheme.colorScheme.headerScrim,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }

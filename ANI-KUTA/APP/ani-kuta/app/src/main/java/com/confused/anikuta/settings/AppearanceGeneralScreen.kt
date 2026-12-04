@@ -64,6 +64,7 @@ import com.confused.anikuta.settings.search.SettingsHighlightTarget
 import com.confused.anikuta.settings.search.rememberSettingsAnchorScroll
 import org.koin.compose.koinInject
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * The Appearance → General screen.
@@ -95,6 +96,8 @@ fun AppearanceGeneralScreen(
     val adaptivePlayer = prefs.adaptiveColorsPlayer.value
     val headerBlur = prefs.headerBlurEffect.value
     val backgroundStyle = prefs.backgroundStyle.value
+    // ROUND 189: AMOLED black on - the control rests on Normal and ignores taps.
+    val backgroundLocked = amoled && prefs.accentPreset.value != AccentPreset.CUSTOM
 
     // D-254: the custom palette editor sheet (open = CUSTOM already selected + re-tapped).
     var showCustomPalette by remember { mutableStateOf(false) }
@@ -227,6 +230,7 @@ fun AppearanceGeneralScreen(
                                 SettingsSectionLabel("Display")
                             }
                             SettingsHighlightTarget(anchorId = "background_style", activeAnchor = highlightAnchor) {
+                                val picked = if (backgroundLocked) BackgroundStyle.NORMAL else backgroundStyle
                                 SettingsCard {
                                     Column(
                                         modifier = Modifier
@@ -235,13 +239,17 @@ fun AppearanceGeneralScreen(
                                     ) {
                                         SegmentedToggle(
                                             options = listOf("Normal", "Ambient", "Content"),
-                                            selectedIndex = backgroundStyle.ordinal,
+                                            selectedIndex = picked.ordinal,
                                             onSelect = { idx ->
-                                                prefs.setBackgroundStyle(BackgroundStyle.entries[idx])
+                                                if (!backgroundLocked) prefs.setBackgroundStyle(BackgroundStyle.entries[idx])
                                             },
                                         )
                                         Text(
-                                            text = backgroundStyle.caption(),
+                                            text = if (backgroundLocked) {
+                                                "Off while AMOLED black surfaces is on. Turn it off to change the background."
+                                            } else {
+                                                backgroundStyle.caption()
+                                            },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier
@@ -302,7 +310,7 @@ fun AppearanceGeneralScreen(
                         if (lazyListState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else lazyListState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                    backgroundColor = MaterialTheme.colorScheme.headerScrim,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }
@@ -587,7 +595,7 @@ private fun SegmentedToggle(
  * pick does, in the pick's own words.
  */
 private fun BackgroundStyle.caption(): String = when (this) {
-    BackgroundStyle.NORMAL -> "The solid background everywhere - the classic look."
-    BackgroundStyle.AMBIENT -> "Soft accent-tinted glows on every screen, shifted per screen. Home and details carry them at the top."
-    BackgroundStyle.CONTENT -> "The colors of what is on screen - covers tint the background on the library, search, details and player."
+    BackgroundStyle.NORMAL -> "The solid background everywhere."
+    BackgroundStyle.AMBIENT -> "A soft color wash from the top of every screen, shifted per screen."
+    BackgroundStyle.CONTENT -> "The colors of what is on screen - covers tint the top of the screen."
 }

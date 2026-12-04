@@ -99,6 +99,7 @@ import com.confused.anikuta.feature.animesearch.ExtensionAnime
 import eu.kanade.tachiyomi.animesource.AnimeCatalogueSource
 import org.koin.compose.viewmodel.koinViewModel
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * The Search screen — a dual-source search experience.
@@ -780,7 +781,7 @@ fun SearchScreen(
                         else -> scrollState.value.toFloat()
                     }
                 },
-                backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                backgroundColor = MaterialTheme.colorScheme.headerScrim,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }

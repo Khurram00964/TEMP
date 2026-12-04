@@ -57,6 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * D-554 → D-555 → D-556: the episode-list appearance page — reached from
@@ -736,7 +737,7 @@ fun EpisodeListSettingsScreen(
                 }
                 ScrollBlurOverlay(
                     scrollOffset = { lazyListState.firstVisibleItemScrollOffset.toFloat() },
-                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                    backgroundColor = MaterialTheme.colorScheme.headerScrim,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

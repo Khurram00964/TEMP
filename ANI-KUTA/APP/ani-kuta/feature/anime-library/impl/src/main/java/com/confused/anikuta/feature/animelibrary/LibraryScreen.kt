@@ -145,6 +145,7 @@ import kotlinx.coroutines.flow.filter
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.abs
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * Library screen — the user's personal anime collection.
@@ -722,7 +723,7 @@ fun LibraryScreen(
                             else listState.firstVisibleItemScrollOffset.toFloat()
                         }
                     },
-                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                    backgroundColor = MaterialTheme.colorScheme.headerScrim,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }
@@ -1547,7 +1548,8 @@ private fun LibraryHeader(
     )
 
     Surface(
-        color = MaterialTheme.colorScheme.background,
+        // ROUND 189: the header continues the ambient field.
+        color = MaterialTheme.colorScheme.headerScrim,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(

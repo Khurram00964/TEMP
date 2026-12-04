@@ -52,6 +52,7 @@ import com.confused.anikuta.core.navigation.NavKey
 import com.confused.anikuta.feature.animedetails.AnimeDetailsKey
 import org.koin.compose.viewmodel.koinViewModel
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * Browse screen — the home tab (D-253 complete UI overhaul).
@@ -265,7 +266,7 @@ fun BrowseScreen(
                         if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else listState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                    backgroundColor = MaterialTheme.colorScheme.headerScrim,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

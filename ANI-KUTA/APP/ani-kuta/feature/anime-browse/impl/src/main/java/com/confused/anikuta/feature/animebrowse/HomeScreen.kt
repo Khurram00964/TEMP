@@ -128,6 +128,10 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.animation.core.animateDpAsState
 
 // ── The handoff's fixed on-scrim whites (theme-invariant, literal Colors) ─────
 
@@ -874,6 +878,26 @@ private fun HeroWashUnderlay(
             val i0 = pos.toInt().mod(n)
             val i1 = (i0 + 1) % n
             val incoming = (pos - pos.toInt()).coerceIn(0f, 1f)
+            // ROUND 189 ("the bottom was very strictly cut"): the blurred art now
+            // FADES OUT itself (a destination-in mask over an offscreen layer)
+            // instead of being covered by the background colour at its last
+            // row - under an ambient field there is no hard edge any more.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { compositStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color.Black, Color.Transparent),
+                                startY = size.height * 0.5f,
+                                endY = size.height,
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    },
+            ) {
             slides.getOrNull(i0)?.let { slide ->
                 AsyncImage(
                     model = slide.coverUrl,
@@ -896,17 +920,20 @@ private fun HeroWashUnderlay(
                         .blur(20.dp),
                 )
             }
+            }
         }
-        // The dim + the fade to the screen background (subtle, not a poster).
+        // The dim veil. Normal keeps the historical fade into the background;
+        // an ambient style needs no cover-up (the art fades out above).
+        val ambientField = MaterialTheme.colorScheme.screenBackground.alpha == 0f
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0f to MaterialTheme.colorScheme.screenBackground.copy(alpha = 0.5f),
-                            0.55f to MaterialTheme.colorScheme.screenBackground.copy(alpha = 0.68f),
-                            1f to MaterialTheme.colorScheme.screenBackground,
+                            0f to if (ambientField) Color.Black.copy(alpha = 0.22f) else MaterialTheme.colorScheme.background.copy(alpha = 0.5f),
+                            0.55f to if (ambientField) Color.Black.copy(alpha = 0.10f) else MaterialTheme.colorScheme.background.copy(alpha = 0.68f),
+                            1f to if (ambientField) Color.Transparent else MaterialTheme.colorScheme.background,
                         ),
                     ),
                 ),
@@ -1101,6 +1128,17 @@ private fun HomeHero(
             } else {
                 if (active == n - 1) 1 else active + 1
             }
+            if (n > HERO_DOT_LIMIT) {
+                // ROUND 189 ("showing 40 dots is not the appropriate way"):
+                // a long hero wears a position meter instead of the dots.
+                HeroMeter(
+                    count = n,
+                    position = active,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp, bottom = 6.dp),
+                )
+            } else
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1456,8 +1494,58 @@ internal fun splitHeroTitle(title: String): HeroTitleParts {
 /** One hero dot — 24×34dp tap target; lit = a 22×7dp pill track carrying the
  * auto-advance countdown fill (restarts per cycle, waits out the hold-off). */
 @Composable
-private fun HeroDot(
-    lit: Boolean,
+/**
+ * ROUND 189 (the v1.1.124 device report - "those should be handled in a much
+ * more proper way... showing 40 dots is not the appropriate way"): the long
+ * hero's position meter - a slim track whose thumb is the viewer's share of
+ * the whole hero, plus an honest "position / total" readout. A hero of up to
+ * [HERO_DOT_LIMIT] slides keeps the dots (a single source or type = 5).
+ */
+@Composable
+private fun HeroMeter(count: Int, position: Int, modifier: Modifier = Modifier) {
+    val progress = if (count <= 1) 1f else (position + 1) / count.toFloat()
+    val thumbX by animateDpAsState(
+        targetValue = 72.dp * progress,
+        animationSpec = tween(Motion.DurationStandard, easing = FastOutSlowInEasing),
+        label = "heroMeterThumb",
+    )
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(84.dp)
+                .height(16.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
+                .padding(vertical = 6.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .offset(x = thumbX)
+                    .width(12.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = "${position + 1} / $count",
+            fontFamily = RobotoFamily,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** The most slides that still wear the dots; beyond it the hero wears [HeroMeter]. */
+private const val HERO_DOT_LIMIT = 9
+
+private fun HeroDot(    lit: Boolean,
     cycleId: Int,
     manualUntil: Long,
     onClick: () -> Unit,

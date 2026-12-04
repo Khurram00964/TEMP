@@ -309,7 +309,7 @@ class HomeGenresViewModel(
          * ROUND 152: the 19 AniList genres are a FIXED set (Hentai pinned
          * last — the API layer's rule) — served INSTANTLY, never fetched.
          */
-        private val STATIC_GENRES = listOf(
+        internal val STATIC_GENRES = listOf(
             "Action", "Adventure", "Comedy", "Drama", "Ecchi", "Fantasy",
             "Horror", "Mahou Shoujo", "Mecha", "Music", "Mystery",
             "Psychological", "Romance", "Sci-Fi", "Slice of Life", "Sports",
@@ -367,6 +367,13 @@ class HomeGenresViewModel(
     fun load(pools: List<HomeFeed>, force: Boolean = false) {
         if (!force && loadedPools == pools && _state.value is HomeGenresUiState.Content) return
         loadedPools = pools
+        if (pools.size >= 2) {
+            // ROUND 189 (the user's word): several pools = ONE merged list - a
+            // genre opens every selected source that carries it, in one grid.
+            // The AniList tags row stays a single-pool feature.
+            publish(listOf(HomeGenreGroup("Genres", mergedGenreLabels(pools), feeds = pools.map { it.name })))
+            return
+        }
         val hasAniList = pools.any { it.source == HomeSource.ANILIST }
         val groups = buildGroups(pools)
         val withTags = if (hasAniList) groups + tagsGroup() else groups
@@ -389,39 +396,6 @@ class HomeGenresViewModel(
             ).joinToString(" · ")
         }
         _state.value = HomeGenresUiState.Content(groups, meta)
-    }
-
-    /**
-     * The plan -> the groups. A type served by two pools (the donghua via
-     * AniList and TMDB) shares ONE group whose tiles open both pools.
-     */
-    private fun buildGroups(pools: List<HomeFeed>): List<HomeGenreGroup> {
-        val groups = mutableListOf<HomeGenreGroup>()
-        fun add(title: String, labels: List<String>, feed: HomeFeed) {
-            val existing = groups.firstOrNull { it.title == title }
-            if (existing == null) {
-                groups += HomeGenreGroup(title, labels, feeds = listOf(feed.name))
-            } else if (feed.name !in existing.feeds) {
-                // The same type from a second provider: its tile opens both.
-                groups[groups.indexOf(existing)] = existing.copy(feeds = existing.feeds + feed.name)
-            }
-        }
-        for (feed in pools) {
-            when (feed) {
-                HomeFeed.ANILIST_TRENDING -> add(TITLE_ANIME_GENRES, STATIC_GENRES, feed)
-                HomeFeed.ANILIST_DONGHUA -> add(TITLE_DONGHUA_GENRES, STATIC_GENRES, feed)
-                HomeFeed.TMDB_TRENDING_ALL, HomeFeed.TMDB_TRENDING_MOVIES ->
-                    add(TITLE_MOVIE_GENRES, TmdbApi.MOVIE_GENRES, feed)
-                HomeFeed.TMDB_WESTERN_TV, HomeFeed.TVMAZE_SCHEDULE ->
-                    add(TITLE_SERIES_GENRES, TmdbApi.TV_GENRES, feed)
-                HomeFeed.TMDB_DONGHUA_TV -> add(TITLE_DONGHUA_GENRES, STATIC_GENRES, feed)
-                HomeFeed.TMDB_CN_DRAMA -> add(TITLE_CN_DRAMA_GENRES, TmdbApi.TV_GENRES, feed)
-                HomeFeed.TMDB_KR_DRAMA -> add(TITLE_KR_DRAMA_GENRES, TmdbApi.TV_GENRES, feed)
-                // MAL, Simkl: no genre vocabulary on their home feeds - no group.
-                else -> Unit
-            }
-        }
-        return groups
     }
 
     /** The ONE tags fetch (the genres are static) + the write-through cache. */
@@ -467,6 +441,51 @@ class HomeGenresViewModel(
  * the tags group, each tap opening its title grid. Live data with skeleton +
  * retry. ROUND 187: with [pools] the groups follow the home's selection.
  */
+/**
+ * ROUND 189 (the v1.1.124 device report - "if they both should be combined
+ * into a single one... if some stuff does not support that genre, then it
+ * will not be shown from that source, but the other ones will be"): the ONE
+ * genre vocabulary. [poolGenres] lists the merged names a pool can serve
+ * (TMDB's combined TV buckets split: "Action & Adventure" serves Action AND
+ * Adventure; "Sci-Fi & Fantasy" serves Sci-Fi AND Fantasy); a tile opens only
+ * the pools that carry its genre.
+ */
+internal fun poolGenres(feed: HomeFeed): List<String> = when (feed) {
+    HomeFeed.ANILIST_TRENDING, HomeFeed.ANILIST_DONGHUA -> HomeGenresViewModel.STATIC_GENRES
+    HomeFeed.TMDB_TRENDING_ALL, HomeFeed.TMDB_TRENDING_MOVIES -> TmdbApi.MOVIE_GENRES.flatMap(::canonicalGenre)
+    HomeFeed.TMDB_WESTERN_TV, HomeFeed.TMDB_DONGHUA_TV, HomeFeed.TMDB_CN_DRAMA, HomeFeed.TMDB_KR_DRAMA ->
+        TmdbApi.TV_GENRES.flatMap(::canonicalGenre)
+    // MAL, Simkl, TVmaze: no genre vocabulary on their home feeds.
+    else -> emptyList()
+}
+
+private fun canonicalGenre(name: String): List<String> = when (name) {
+    "Science Fiction" -> listOf("Sci-Fi")
+    "Sci-Fi & Fantasy" -> listOf("Sci-Fi", "Fantasy")
+    "Action & Adventure" -> listOf("Action", "Adventure")
+    "War & Politics" -> listOf("War")
+    // Not genres a viewer browses by.
+    "TV Movie", "News", "Soap", "Talk" -> emptyList()
+    else -> listOf(name)
+}
+
+/** The pools (by HomeFeed name) that carry [genre] - the others contribute nothing. */
+private fun supportingFeeds(feedNames: List<String>, genre: String): List<String> =
+    feedNames.filter { name ->
+        HomeFeed.entries.firstOrNull { it.name == name }?.let { genre in poolGenres(it) } == true
+    }
+
+/**
+ * The merged list: the anime vocabulary first (its order), then every genre
+ * the other sources add in theirs; Hentai stays pinned last.
+ */
+private fun mergedGenreLabels(pools: List<HomeFeed>): List<String> {
+    val order = pools.filter { it.source == HomeSource.ANILIST } + pools.filter { it.source != HomeSource.ANILIST }
+    val seen = LinkedHashSet<String>()
+    order.forEach { feed -> poolGenres(feed).forEach { seen += it } }
+    return seen.filter { it != "Hentai" } + if ("Hentai" in seen) listOf("Hentai") else emptyList()
+}
+
 @Composable
 fun HomeGenresScreen(
     onBack: () -> Unit,
@@ -525,7 +544,12 @@ fun HomeGenresScreen(
                                 labels = row,
                                 onOpen = { label ->
                                     val kind = group.legacyKind
-                                    if (kind != null) onOpen(kind, label) else onOpenSourceGenre(group.feeds, label)
+                                    if (kind != null) {
+                                        onOpen(kind, label)
+                                    } else {
+                                        // ROUND 189: only the pools that carry the genre open its grid.
+                                        onOpenSourceGenre(supportingFeeds(group.feeds, label), label)
+                                    }
                                 },
                             )
                         }

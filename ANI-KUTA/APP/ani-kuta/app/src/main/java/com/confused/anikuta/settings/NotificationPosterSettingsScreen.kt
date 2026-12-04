@@ -74,6 +74,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * D-477/D-483: the notification-poster page — reached from the Notifications
@@ -651,7 +652,7 @@ fun NotificationPosterSettingsScreen(
                 }
                 ScrollBlurOverlay(
                     scrollOffset = { lazyListState.firstVisibleItemScrollOffset.toFloat() },
-                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
+                    backgroundColor = MaterialTheme.colorScheme.headerScrim,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

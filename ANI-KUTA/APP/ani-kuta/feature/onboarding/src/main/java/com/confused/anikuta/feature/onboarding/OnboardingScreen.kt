@@ -152,6 +152,9 @@ fun OnboardingScreen(
     // a real toggle next to the mode toggle, not a preset card.
     amoledOn: Boolean,
     onAmoledSelected: (Boolean) -> Unit,
+    // ROUND 189: the background choice lives next to the AMOLED row.
+    backgroundOn: Boolean,
+    onBackgroundSelected: (Boolean) -> Unit,
     appVersion: String,
     onFinished: () -> Unit,
     // ROUND 144 (D-864): the interactive personalize block's config UIs —
@@ -285,6 +288,8 @@ fun OnboardingScreen(
                         onModeSelected = onThemeModeSelected,
                         amoledOn = amoledOn,
                         onAmoledSelected = onAmoledSelected,
+                        backgroundOn = backgroundOn,
+                        onBackgroundSelected = onBackgroundSelected,
                         stepPosition = position,
                         totalSteps = total,
                         // ROUND 148: the gate is BEHIND this step now —
@@ -979,6 +984,9 @@ private fun OnboardingThemeStep(
     // the mode toggle, applied live, not a preset card pretending to be one.
     amoledOn: Boolean,
     onAmoledSelected: (Boolean) -> Unit,
+    // ROUND 189: the background choice lives next to the AMOLED row.
+    backgroundOn: Boolean,
+    onBackgroundSelected: (Boolean) -> Unit,
     stepPosition: Int,
     totalSteps: Int,
     onBack: () -> Unit,
@@ -1057,6 +1065,15 @@ private fun OnboardingThemeStep(
                     onCheckedChange = onAmoledSelected,
                 )
             }
+            // ROUND 189 (the user's order): the color backgrounds choice - on by
+            // default; AMOLED black wins, exactly as in Settings.
+            Spacer(Modifier.size(10.dp))
+            OnboardingAmoledRow(
+                checked = backgroundOn && !(amoledOn && !isLight),
+                onCheckedChange = onBackgroundSelected,
+                title = "Color backgrounds",
+                description = "A soft color wash behind every screen, tinted by your accent.",
+            )
         }
         Spacer(Modifier.size(8.dp))
         // The carousel — the flexible heart of the step.
@@ -1142,6 +1159,9 @@ private fun OnboardingThemeStep(
 private fun OnboardingAmoledRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    // ROUND 189: the same glass row carries the background choice.
+    title: String = "AMOLED black",
+    description: String = "Pure black backgrounds — easiest on OLED batteries.",
 ) {
     OnboardingGlassPanel(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -1153,7 +1173,7 @@ private fun OnboardingAmoledRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "AMOLED black",
+                    text = title,
                     fontFamily = RobotoFamily,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -1161,7 +1181,7 @@ private fun OnboardingAmoledRow(
                 )
                 Spacer(Modifier.size(2.dp))
                 Text(
-                    text = "Pure black backgrounds — easiest on OLED batteries.",
+                    text = description,
                     fontFamily = RobotoFamily,
                     fontSize = 11.sp,
                     lineHeight = 14.sp,

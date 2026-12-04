@@ -60,6 +60,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * The CloudStream tab of the unified Extensions screen (doc 23 §5.4, gate
@@ -511,7 +512,7 @@ internal fun CloudstreamExtensionsSection(
                 if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                 else listState.firstVisibleItemScrollOffset.toFloat()
             },
-            backgroundColor = MaterialTheme.colorScheme.screenBackground,
+            backgroundColor = MaterialTheme.colorScheme.headerScrim,
             modifier = Modifier.align(Alignment.TopCenter),
         )
 

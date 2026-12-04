@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.confused.anikuta.core.designsystem.theme.LocalHeadingColor
 import com.confused.anikuta.core.designsystem.theme.Motion
-import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.headerScrim
 
 /**
  * A collapsing header — a title that shrinks when content scrolls.
@@ -120,9 +120,10 @@ fun CollapsingHeader(
     )
 
     Surface(
-        // ROUND 188: see-through under an ambient background style (the
-        // design system's one rule - ColorScheme.screenBackground).
-        color = MaterialTheme.colorScheme.screenBackground,
+        // ROUND 189: the header wears the FIELD's colour at the top edge (the
+        // scheme background under Normal) - it continues the ambient field
+        // instead of cutting it (ColorScheme.headerScrim).
+        color = MaterialTheme.colorScheme.headerScrim,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
