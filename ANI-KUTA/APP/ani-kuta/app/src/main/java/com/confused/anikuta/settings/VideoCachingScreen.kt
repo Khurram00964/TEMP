@@ -49,6 +49,7 @@ import com.confused.anikuta.core.playbackcache.CacheRanges
 import com.confused.anikuta.core.playbackcache.PlaybackCachePreferences
 import com.confused.anikuta.core.playbackcache.PlaybackCacheStore
 import org.koin.compose.viewmodel.koinViewModel
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * Video caching settings screen (Video Caching plan — PLAN.md Part A + Session-2 addendum).

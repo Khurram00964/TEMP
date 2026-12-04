@@ -47,6 +47,7 @@ import com.confused.anikuta.core.preferences.PlayerPreferences
 import com.confused.anikuta.feature.download.components.DragReorderableList
 import com.confused.anikuta.settings.search.rememberSettingsAnchorScroll
 import org.koin.compose.koinInject
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * Phase 2: Player Settings screen.

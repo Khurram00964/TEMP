@@ -46,6 +46,7 @@ import com.confused.anikuta.core.preferences.UpdateMode
 import com.confused.anikuta.core.updates.UpdateEngine
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * D-193 v2: Combined Updates & Notifications settings screen.

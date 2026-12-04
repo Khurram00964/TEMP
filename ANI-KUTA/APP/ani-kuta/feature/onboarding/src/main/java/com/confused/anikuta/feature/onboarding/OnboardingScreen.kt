@@ -103,6 +103,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import kotlin.math.abs
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * D-403 (round 28) → D-405 (round 29) → D-406 (round 30): the onboarding

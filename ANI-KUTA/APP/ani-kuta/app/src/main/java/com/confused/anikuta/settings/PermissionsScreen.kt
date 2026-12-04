@@ -60,6 +60,7 @@ import com.confused.anikuta.core.designsystem.component.SettingsGroupCard
 import com.confused.anikuta.core.designsystem.component.SettingsIconTile
 import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import com.confused.anikuta.core.download.DownloadPreferences
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * Round 143 → ROUND 147 (the device report): THE PERMISSIONS HUB, reworked —

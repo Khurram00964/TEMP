@@ -65,6 +65,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * The About & Updates screen — reached from Settings → "About & Updates"

@@ -67,6 +67,7 @@ import com.confused.anikuta.data.extension.repo.ExtensionRepoRepository
 import com.confused.anikuta.data.extension.repo.RepoVerificationResult
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * Extension Repo Settings screen — add / list / delete repositories for BOTH

@@ -67,6 +67,7 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * Task 54 (round 14) — the CloudStream watch PAGE (minimized mode).

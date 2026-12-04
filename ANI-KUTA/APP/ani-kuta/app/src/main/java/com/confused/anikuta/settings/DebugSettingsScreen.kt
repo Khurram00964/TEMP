@@ -39,6 +39,7 @@ import com.confused.anikuta.core.designsystem.component.ScrollBlurOverlay
 import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import com.confused.anikuta.core.preferences.DebugPreferences
 import org.koin.compose.koinInject
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * Task 57 (round 17) — the dedicated Debug page (Settings → Debug → "Debug options").

@@ -68,6 +68,7 @@ import com.confused.anikuta.core.designsystem.component.ScrollBlurOverlay
 import com.confused.anikuta.core.designsystem.theme.Motion
 import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import kotlinx.coroutines.delay
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 // ════════════════════════════════════════════════════════════════════════════
 //  PAGE 3 of 5 — THE DEDICATED RUN PAGE (round 84, D-583; reworked round 85).

@@ -98,6 +98,7 @@ import org.koin.compose.koinInject  // D-320: prefs gate for the cover transitio
 import com.confused.anikuta.feature.animesearch.ExtensionAnime
 import eu.kanade.tachiyomi.animesource.AnimeCatalogueSource
 import org.koin.compose.viewmodel.koinViewModel
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * The Search screen — a dual-source search experience.

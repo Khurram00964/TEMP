@@ -50,6 +50,7 @@ import com.confused.anikuta.core.preferences.AutoLinkPreferences
 import com.confused.anikuta.data.extension.manager.ExtensionManager
 import com.confused.anikuta.data.extension.model.AnimeExtension
 import org.koin.compose.koinInject
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * Auto-Link Settings screen (D-226 redesign).

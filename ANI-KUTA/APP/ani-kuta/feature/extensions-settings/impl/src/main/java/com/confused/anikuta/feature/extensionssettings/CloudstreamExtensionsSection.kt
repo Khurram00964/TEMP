@@ -59,6 +59,7 @@ import com.confused.anikuta.feature.extensionssettings.testing.TestStatusDot
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * The CloudStream tab of the unified Extensions screen (doc 23 §5.4, gate

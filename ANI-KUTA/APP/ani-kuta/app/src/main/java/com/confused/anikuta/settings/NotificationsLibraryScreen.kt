@@ -57,6 +57,7 @@ import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import com.confused.anikuta.core.notifications.NotificationConfig
 import com.confused.anikuta.core.notifications.TriggerState
 import org.koin.compose.viewmodel.koinViewModel
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * Dedicated per-anime notification config page (Phase NOTIF — UI).

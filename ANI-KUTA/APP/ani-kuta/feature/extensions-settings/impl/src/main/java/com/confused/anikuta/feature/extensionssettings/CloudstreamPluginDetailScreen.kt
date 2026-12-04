@@ -69,6 +69,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * The CloudStream PLUGIN detail page (session 3, device round 2: "when the user

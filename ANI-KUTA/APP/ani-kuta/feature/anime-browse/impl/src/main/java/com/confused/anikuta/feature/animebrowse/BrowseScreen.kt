@@ -51,6 +51,7 @@ import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import com.confused.anikuta.core.navigation.NavKey
 import com.confused.anikuta.feature.animedetails.AnimeDetailsKey
 import org.koin.compose.viewmodel.koinViewModel
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * Browse screen — the home tab (D-253 complete UI overhaul).

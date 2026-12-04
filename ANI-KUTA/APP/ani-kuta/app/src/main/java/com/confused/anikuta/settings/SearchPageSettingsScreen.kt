@@ -36,6 +36,7 @@ import com.confused.anikuta.core.designsystem.component.ScrollBlurOverlay
 import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import com.confused.anikuta.core.preferences.ResultTitleStyle
 import com.confused.anikuta.core.preferences.SearchPreferences
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * ROUND 170 (the device report): the Search page settings — REBUILT on the

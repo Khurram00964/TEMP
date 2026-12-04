@@ -70,6 +70,7 @@ import com.confused.anikuta.core.designsystem.component.ScrollBlurOverlay
 import com.confused.anikuta.core.designsystem.theme.Motion
 import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import com.confused.anikuta.feature.extensionssettings.matchesSearch
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 // ════════════════════════════════════════════════════════════════════════════
 //  PAGE 2 of 5 — PER-SYSTEM TARGET LIST (round 84, D-583; reworked round 85).

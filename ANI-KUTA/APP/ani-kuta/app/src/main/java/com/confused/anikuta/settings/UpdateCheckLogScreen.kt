@@ -63,6 +63,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * Task 64 (round 24 — the content-update HISTORY page) — D-388 (round 25):

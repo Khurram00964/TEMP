@@ -26,6 +26,7 @@ import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import com.confused.anikuta.core.designsystem.component.SettingsGroupCard
 import com.confused.anikuta.core.torrent.TorrentGateway
 import org.koin.compose.koinInject
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * Round 143 (D-858): the torrent system's settings — the enable toggle

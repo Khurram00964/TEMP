@@ -45,6 +45,7 @@ import com.confused.anikuta.core.designsystem.component.ScrollBlurOverlay
 import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import com.confused.anikuta.core.preferences.AppIconPreferences
 import org.koin.compose.koinInject
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 // ════════════════════════════════════════════════════════════════════════════
 //  D-562 (round 74): the App Icon page — Settings → Appearance → App Icon.

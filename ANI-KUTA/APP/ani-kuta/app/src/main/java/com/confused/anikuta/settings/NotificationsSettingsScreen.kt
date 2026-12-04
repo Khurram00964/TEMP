@@ -53,6 +53,7 @@ import com.confused.anikuta.core.notifications.TriggerState
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * Notifications settings screen (D-193 v2 — dedicated page).

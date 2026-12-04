@@ -31,6 +31,7 @@ import com.confused.anikuta.core.designsystem.component.MoreListRow
 import com.confused.anikuta.core.designsystem.component.ScrollBlurOverlay
 import com.confused.anikuta.settings.search.SettingsHighlightTarget
 import com.confused.anikuta.settings.search.rememberSettingsAnchorScroll
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * The Appearance screen — a list of appearance-related option rows.

@@ -82,6 +82,7 @@ import com.confused.anikuta.settings.search.SettingsSearchPage
 import com.confused.anikuta.settings.search.SettingsSearchResult
 import com.confused.anikuta.settings.search.rememberSettingsAnchorScroll
 import org.koin.compose.koinInject
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * The Settings hub screen — reached by tapping "Settings" in MoreScreen.

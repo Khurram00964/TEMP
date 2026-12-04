@@ -144,6 +144,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.abs
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * Library screen — the user's personal anime collection.

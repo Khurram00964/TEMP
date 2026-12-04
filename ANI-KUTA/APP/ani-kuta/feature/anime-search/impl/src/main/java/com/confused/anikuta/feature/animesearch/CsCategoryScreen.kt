@@ -59,6 +59,7 @@ import org.koin.compose.koinInject
 import com.confused.anikuta.core.preferences.AppPreferences
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * Task 61 (round 21 — the category subpages): one CloudStream provider

@@ -63,6 +63,7 @@ import com.confused.anikuta.core.designsystem.theme.Surface1Light
 import com.confused.anikuta.settings.search.SettingsHighlightTarget
 import com.confused.anikuta.settings.search.rememberSettingsAnchorScroll
 import org.koin.compose.koinInject
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * The Appearance → General screen.

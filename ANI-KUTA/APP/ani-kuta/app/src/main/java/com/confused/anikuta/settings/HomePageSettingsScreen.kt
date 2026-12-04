@@ -72,6 +72,7 @@ import com.confused.anikuta.core.trackersimkl.SimklPreferences
 import com.confused.anikuta.settings.search.SettingsHighlightTarget
 import com.confused.anikuta.settings.search.rememberSettingsAnchorScroll
 import org.koin.compose.koinInject
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * ROUND 186 (CHUNK 3 - the home data system): Settings -> Home page.

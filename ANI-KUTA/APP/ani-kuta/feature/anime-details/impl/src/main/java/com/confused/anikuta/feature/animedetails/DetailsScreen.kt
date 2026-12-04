@@ -114,6 +114,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures  // Pha
 import androidx.compose.material.icons.filled.CheckCircle  // Phase WP
 import androidx.compose.material.icons.filled.Star  // Phase 4
 import androidx.compose.material.icons.filled.StarBorder  // Phase 4
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * Details screen — complete UI overhaul matching the old project's design.
@@ -245,7 +246,9 @@ fun DetailsScreen(
     // D-223: Per-anime accent color (extracted from cover image).
     val coverAccent by viewModel.coverAccent.collectAsState()
     // ROUND 188: the title's own colour tints the ambient field (CONTENT only).
-    AmbientContentDirect(primary = coverAccent)
+    AmbientContentDirect(
+        primary = coverAccent?.let { androidx.compose.ui.graphics.Color(it.toLong() and 0xFFFFFFFFL) },
+    )
     // D-234: Next-episode release info (for the countdown card).
     val nextEpisodeInfo by viewModel.nextEpisodeInfo.collectAsState()
 

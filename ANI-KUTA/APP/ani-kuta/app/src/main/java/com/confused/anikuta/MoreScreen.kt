@@ -30,6 +30,7 @@ import com.confused.anikuta.core.designsystem.component.MoreListRow
 import com.confused.anikuta.core.designsystem.component.MoreSectionLabel
 import com.confused.anikuta.core.designsystem.component.ScrollBlurOverlay
 import org.koin.compose.koinInject
+import com.confused.anikuta.core.designsystem.theme.screenBackground
 
 /**
  * The "More" screen — a list of secondary entries grouped by section.
