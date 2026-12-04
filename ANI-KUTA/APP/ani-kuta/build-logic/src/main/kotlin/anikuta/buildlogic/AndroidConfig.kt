@@ -544,8 +544,24 @@ object AndroidConfig {
     // duplicate; the DB row is repaired if it was missing the file).
     // Also: SubtitleEngine.guessExtension gained .ttml (MPV detects external
     // sub formats by extension).
-    const val versionCode = 10224
-    const val versionName = "1.1.124"
+    const val versionCode = 10225
+    const val versionName = "1.1.125"
+    // ROUND 189 (v1.1.125): THE v1.1.124 DEVICE REPORT (the user's order).
+    // - Background: ON by default (Ambient); the field is top-anchored on
+    //   every screen; a pinned header wears the field's own colour (the
+    //   round-188 transparent scrim broke the header fade - fixed); the
+    //   search top bar joins; the hero's wash fades out instead of being cut;
+    //   AMOLED black turns the field off and locks the control; Content no
+    //   longer memoises a timed-out extraction as a failure; the setup
+    //   wizard's theme step gets a "Color backgrounds" row.
+    // - All genres: several pools = ONE merged list; a genre opens every
+    //   selected source that carries it (TMDB's combined TV buckets split).
+    // - Hero: up to 9 slides keep the dots; a longer hero wears a position
+    //   meter (a sliding thumb + "position / total").
+    // - The movie download card: a single-video title gets one prominent
+    //   card above its lone episode row (one action per download state).
+    // - Bangumi: dropped (the user's word). The non-anime Airs timeline: NOT
+    //   in this release (needs its own design pass).
     // ROUND 188 (v1.1.124): THE BACKGROUND SYSTEM (the user's order after
     // the v1.1.122 device report). The design: IMPROVEMENTS-TO-DO-2/12.
     // - Settings > Appearance > General > Display, under "AMOLED black
