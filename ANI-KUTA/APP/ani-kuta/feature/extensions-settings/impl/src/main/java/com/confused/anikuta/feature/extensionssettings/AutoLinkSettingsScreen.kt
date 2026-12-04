@@ -114,7 +114,7 @@ fun AutoLinkSettingsScreen(
         } + installedExtensions.filter { it.pkgName !in savedOrder }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.screenBackground)) {
         Column(modifier = Modifier.fillMaxSize()) {
             CollapsingHeader(
                 title = "Auto-Link",
@@ -344,7 +344,7 @@ fun AutoLinkSettingsScreen(
                         if (lazyListState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else lazyListState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.background,
+                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

@@ -430,7 +430,7 @@ fun LibraryScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.screenBackground)) {
         Column(modifier = Modifier.fillMaxSize()) {
             // ── Collapsing header (pinned) ──
             // D-141: the MAIN heading changes based on mode:
@@ -714,7 +714,7 @@ fun LibraryScreen(
                             else listState.firstVisibleItemScrollOffset.toFloat()
                         }
                     },
-                    backgroundColor = MaterialTheme.colorScheme.background,
+                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

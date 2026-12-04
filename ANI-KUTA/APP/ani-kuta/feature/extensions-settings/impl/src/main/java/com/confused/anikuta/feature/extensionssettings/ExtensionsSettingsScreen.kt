@@ -804,7 +804,7 @@ fun ExtensionsSettingsScreen(
 
     val isCheckingUpdates = updateCheckState == ExtensionManager.UpdateCheckState.Checking
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.screenBackground)) {
         Column(modifier = Modifier.fillMaxSize()) {
             CollapsingHeader(
                 title = "Extensions",
@@ -1108,7 +1108,7 @@ fun ExtensionsSettingsScreen(
                         if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else listState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.background,
+                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
 

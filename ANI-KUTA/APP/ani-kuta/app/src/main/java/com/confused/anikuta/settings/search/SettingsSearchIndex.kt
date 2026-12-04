@@ -251,6 +251,16 @@ object SettingsSearchIndex {
         )
         add(
             SettingsSearchEntry(
+                id = "appearance.background_style",
+                title = "Background style",
+                page = SettingsSearchPage.APPEARANCE_GENERAL,
+                anchor = "background_style",
+                keywords = listOf("background", "ambient", "glow", "gradient", "content colors",
+                    "cover colors", "wallpaper", "tint", "normal"),
+            ),
+        )
+        add(
+            SettingsSearchEntry(
                 id = "appearance.adaptive_details",
                 title = "Adaptive colors",
                 page = SettingsSearchPage.APPEARANCE_GENERAL,

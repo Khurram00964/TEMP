@@ -202,7 +202,7 @@ fun TestingTargetListScreen(
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 20 }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.screenBackground)) {
         Column(modifier = Modifier.fillMaxSize()) {
             CollapsingHeader(
                 // ROUND 91 (D-631): the heading says just the SYSTEM — "Aniyomi"
@@ -337,7 +337,7 @@ fun TestingTargetListScreen(
                         if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else listState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.background,
+                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

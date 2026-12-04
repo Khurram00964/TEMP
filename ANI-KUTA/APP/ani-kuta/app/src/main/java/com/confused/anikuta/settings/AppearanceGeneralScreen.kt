@@ -2,6 +2,7 @@ package com.confused.anikuta.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.confused.anikuta.core.designsystem.component.CollapsingHeader
 import com.confused.anikuta.core.designsystem.component.ScrollBlurOverlay
 import com.confused.anikuta.core.designsystem.theme.AccentPreset
+import com.confused.anikuta.core.designsystem.theme.BackgroundStyle
 import com.confused.anikuta.core.designsystem.theme.BgDark
 import com.confused.anikuta.core.designsystem.theme.BgLight
 import com.confused.anikuta.core.designsystem.theme.RobotoFamily
@@ -91,6 +93,7 @@ fun AppearanceGeneralScreen(
     val adaptiveDetails = prefs.adaptiveColorsDetails.value
     val adaptivePlayer = prefs.adaptiveColorsPlayer.value
     val headerBlur = prefs.headerBlurEffect.value
+    val backgroundStyle = prefs.backgroundStyle.value
 
     // D-254: the custom palette editor sheet (open = CUSTOM already selected + re-tapped).
     var showCustomPalette by remember { mutableStateOf(false) }
@@ -105,7 +108,7 @@ fun AppearanceGeneralScreen(
     val collapsed = lazyListState.firstVisibleItemScrollOffset > 20 ||
         lazyListState.firstVisibleItemIndex > 0
 
-    Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+    Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.screenBackground)) {
         Column(modifier = Modifier.fillMaxWidth()) {
             CollapsingHeader(
                 title = "General",
@@ -117,7 +120,8 @@ fun AppearanceGeneralScreen(
                 // ── D-558: the search-landing scroll (item order:
                 // 0 theme mode · 1 palettes label · 2 carousel · 3 AMOLED ·
                 // 4 adaptive label · 5 adaptive details · 6 adaptive player ·
-                // 7 effects label · 8 header blur).
+                // 7 effects label · 8 header blur). ROUND 188: 4 background
+                // style, so everything from the adaptive label sits one later.
                 rememberSettingsAnchorScroll(
                     anchor = highlightAnchor,
                     anchorIndexFor = { anchor ->
@@ -125,9 +129,10 @@ fun AppearanceGeneralScreen(
                             "appearance_general", "theme_mode" -> 0
                             "palettes" -> 2
                             "amoled" -> 3
-                            "adaptive_details" -> 5
-                            "adaptive_player" -> 6
-                            "header_blur" -> 8
+                            "background_style" -> 4
+                            "adaptive_details" -> 6
+                            "adaptive_player" -> 7
+                            "header_blur" -> 9
                             else -> null
                         }
                     },
@@ -210,6 +215,44 @@ fun AppearanceGeneralScreen(
                         }
                     }
 
+                    // ── ROUND 188: Background style (Display, under AMOLED) ──
+                    item {
+                        Column {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            // The Display label rides the AMOLED block; when
+                            // that is hidden (light mode / the custom
+                            // palette) the row carries the label itself.
+                            if (!(isDark && prefs.accentPreset.value != AccentPreset.CUSTOM)) {
+                                SettingsSectionLabel("Display")
+                            }
+                            SettingsHighlightTarget(anchorId = "background_style", activeAnchor = highlightAnchor) {
+                                SettingsCard {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    ) {
+                                        SegmentedToggle(
+                                            options = listOf("Normal", "Ambient", "Content"),
+                                            selectedIndex = backgroundStyle.ordinal,
+                                            onSelect = { idx ->
+                                                prefs.setBackgroundStyle(BackgroundStyle.entries[idx])
+                                            },
+                                        )
+                                        Text(
+                                            text = backgroundStyle.caption(),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier
+                                                .padding(top = 10.dp)
+                                                .animateContentSize(),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // ── Adaptive colors toggles ──
                     item {
                         Spacer(modifier = Modifier.height(8.dp))
@@ -258,7 +301,7 @@ fun AppearanceGeneralScreen(
                         if (lazyListState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else lazyListState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.background,
+                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }
@@ -536,4 +579,14 @@ private fun SegmentedToggle(
             }
         }
     }
+}
+
+/**
+ * ROUND 188: the one-line caption under Background style - it says what the
+ * pick does, in the pick's own words.
+ */
+private fun BackgroundStyle.caption(): String = when (this) {
+    BackgroundStyle.NORMAL -> "The solid background everywhere - the classic look."
+    BackgroundStyle.AMBIENT -> "Soft accent-tinted glows on every screen, shifted per screen. Home and details carry them at the top."
+    BackgroundStyle.CONTENT -> "The colors of what is on screen - covers tint the background on the library, search, details and player."
 }

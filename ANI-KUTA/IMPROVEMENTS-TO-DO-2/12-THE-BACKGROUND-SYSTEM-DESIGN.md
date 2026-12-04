@@ -1,0 +1,181 @@
+# 12 — THE BACKGROUND SYSTEM (design first, round 188)
+
+> The user's order (the v1.1.122 device report): the onboarding FIRST screen
+> ("perfect colored-section backgrounds") vs every later screen ("bad").
+> Settings → Appearance → General → inside the Display section, below
+> "AMOLED black surfaces": a 3-option setting —
+> **(1) Normal** (the current solid everywhere), **(2)** the onboarding-style
+> colored background everywhere, adapted per screen, slightly randomized /
+> shifted per screen with smooth transitions (home + details: mainly the top
+> hero portion), **(3)** content-derived ambient colors like the home hero
+> wash (library covers tinting the background, search, details, player, the
+> other key places). Maintainable. Planned, not rushed.
+
+## 0. The audit (what is painted today, and where)
+
+| Fact | Where | Consequence |
+|---|---|---|
+| The welcome backdrop is a dark ground + two slow radial glows (the accent upper-right 20%, a warm ember lower-left 10%, 26s/19s orbits) | `OnboardingScreen.kt` `OnboardingWelcomeBackdrop` | This is the look to reproduce — 2–3 soft radial glows, a slow breathe, nothing else |
+| 50 screens paint `.background(MaterialTheme.colorScheme.background)` themselves | `git grep -F 'colorScheme.background)'` (app settings ×22, extensions-settings ×12, browse, search, library, history, details, updates, cs-watch, MainActivity) | A root-level background alone would be COVERED — the screens must go see-through |
+| `CollapsingHeader` paints `Surface(color = colorScheme.background)` | `core/designsystem/.../CollapsingHeader.kt:122` | A solid strip at the top of ~every settings/secondary screen |
+| `ScrollBlurOverlay(backgroundColor = colorScheme.background)` ×30 | the settings screens + browse/search/library/details/history | A solid blur strip under pinned headers |
+| `AnikutaTheme` builds the scheme (AMOLED swaps the backgrounds to black; a custom theme brings its own background) | `Theme.kt:133` | The base colour always comes from the scheme — the glows draw OVER it |
+| `AppRoot`'s root `Box` is the one ancestor of every in-app screen | `MainActivity.kt:1192` | THE place for a single painter |
+| `CoverColorExtractor(context, imageLoader).extract(url): Int?` (suspend, off-main) + `rememberCoverDominantColor` / the library's `rememberCoverAccentColor` | `core/designsystem/color` | Option 3's colour source already exists — nothing new to extract |
+| The details page already derives a cover accent (`coverAccent`) + an adaptive scheme | `DetailsScreen.kt:865` | Option 3 reads it; no second pipeline |
+| `SegmentedToggle` (a 3-slot segmented control) exists | `settings/SegmentedToggle.kt` | The setting's control — no new widget |
+| The Display section's items: 3 AMOLED · 5 adaptive details · 6 adaptive player · 8 header blur | `AppearanceGeneralScreen.kt:118` | The anchors shift by one after the insert |
+
+**The rule that came out of the audit:** ONE painter at the root, and every
+screen asks the scheme for a `screenBackground` that is TRANSPARENT while an
+ambient style is active. A screen that was never migrated stays opaque (the
+safe default — nothing can end up unreadable by omission).
+
+## 1. The model
+
+```kotlin
+enum class BackgroundStyle { NORMAL, AMBIENT, CONTENT }
+```
+
+* **NORMAL** — `screenBackground == background`. The app is byte-identical to
+  today. The DEFAULT (an upgrade changes nothing until the user picks).
+* **AMBIENT** — the accent-led glows of the welcome screen, on every screen.
+* **CONTENT** — the same painter, but the glow COLOURS come from what is on
+  screen (covers); until content colours exist it looks exactly like AMBIENT
+  (never a flash of plain, never a spin).
+
+### The inputs of the painter (one data class, pure functions)
+
+```kotlin
+data class AmbientParams(
+    val style: BackgroundStyle,
+    val seed: Int,            // the screen identity (hash of the nav key)
+    val focus: AmbientFocus,  // FULL or TOP (home + details)
+    val primary: Color,       // accent (AMBIENT) / the content colour (CONTENT)
+    val secondary: Color,     // the ember / the second content colour
+    val dark: Boolean,
+)
+```
+
+* **seed → the variation.** Three hashed values pick (a) the primary glow's
+  anchor along the upper edge (x ∈ 0.15..0.85), (b) the secondary's anchor
+  along the lower edge, (c) the radii pair. Same screen → the same composition
+  every time (stable, learnable); a different screen → a different composition
+  ("slightly randomized / shifted per screen").
+* **focus = TOP** (home, details): both glows live in the top ~45% of the
+  screen at a stronger alpha, fading to the base colour below — the hero area
+  is tinted, the lists stay calm. Everything else: FULL — the welcome
+  screen's layout (accent upper, ember lower).
+* **Light mode:** the base stays the light scheme background; the glows are
+  the same hues at ~60% of the dark alpha (a tinted paper, not neon).
+* **AMOLED:** the base stays pure black (the user's power choice is kept);
+  the glows draw over it at the dark alpha.
+* **A custom theme:** its custom background stays the base; the glows use the
+  custom accent. (The custom palette wins the BASE, the style wins the GLOW.)
+* **Reduced motion** (the system's animator scale 0): the drift is skipped,
+  the glows are static.
+
+### The motion (planned, three layers)
+
+1. **The breathe** — the welcome screen's own 26s/19s sine orbits, ±5% of the
+   size. ONE clock at the root, advanced by `withFrameNanos`, read ONLY in
+   `drawBehind` (draw-phase invalidation only — zero recompositions, zero
+   steady-state allocations: the brushes are rebuilt per frame from 3 colours,
+   same as the welcome screen's accepted cost of two small brushes).
+2. **The shift** — when the seed / focus / style changes, the new composition
+   CROSSFADES in over 700ms (`Motion.DurationSharedFlight` + emphasized easing
+   — the page settles early, the light keeps gliding), so navigating between
+   two screens never pops.
+3. **The content settle** — option 3's colours animate: the glow colours lerp
+   to the new content colours over 600ms when a grid's covers resolve.
+
+### The performance contract
+
+* The painter is ONE node at the root. It is not composed at all in NORMAL.
+* In NORMAL the `screenBackground` extension returns the scheme colour, so
+  the 50 migrated `.background(...)` calls behave exactly as before.
+* Nothing spins forever: the clock only runs while an ambient style is active;
+  the extraction of a content colour has a 4s cap per URL and a failed or
+  blank URL is simply skipped (the next cover in the list is tried).
+
+## 2. The wiring (what goes where — the maintainable part)
+
+| Piece | Home | Responsibility |
+|---|---|---|
+| `BackgroundStyle`, `LocalBackgroundStyle`, `ColorScheme.screenBackground` | `core/designsystem/theme/BackgroundStyle.kt` | The vocabulary + the ONE rule for see-through |
+| `AmbientBackground(params)`, `AmbientParams.of(...)`, `AmbientFocus`, `AmbientContentState` + `LocalAmbientContent` + `AmbientContentBinder(urls)` | `core/designsystem/theme/AmbientBackground.kt` | The painter + the pure seed math + the content-colour plumbing |
+| `backgroundStyle` state, `setBackgroundStyle`, key `background_style` | `app/.../settings/ThemePreferences.kt` | Persisted like AMOLED |
+| `AppRoot` | `MainActivity.kt` | provides `LocalBackgroundStyle` + `LocalAmbientContent`; paints `AmbientBackground` in the root Box; derives the seed (the nav key) + the focus (home/details → TOP) |
+| The setting row | `AppearanceGeneralScreen.kt` Display section, item 4, anchor `background_style` | `SegmentedToggle("Normal", "Ambient", "Content")`; a one-line caption that changes with the pick; the anchors after it shift +1 |
+| The settings-search entry | `SettingsSearchIndex.kt` | "Background style" under Appearance |
+| The 50 screens + the 30 blur overlays + `CollapsingHeader` | a scripted, grep-verified replace | `colorScheme.background` → `colorScheme.screenBackground` at the paint sites ONLY (luminance checks keep `background` — they must read the REAL colour) |
+
+**Why children can't provide the content colour to the root:** a
+`CompositionLocal` flows DOWN; the root sits ABOVE the screens. So the content
+colour travels through a hoisted state holder: `AppRoot` remembers ONE
+`AmbientContentState` (two `mutableStateOf` fields), provides it down; a
+content screen WRITES it from a `DisposableEffect` (set on enter, clear on
+leave — a stale colour can never outlive its screen).
+
+## 3. Option 3 — where the content colour comes from
+
+| Screen | Source | Fallback |
+|---|---|---|
+| Library | `AmbientContentBinder(the visible covers)` — the first two covers (of the first 6) that yield a swatch | the accent |
+| Search results / CS category | the result grid's covers | the accent |
+| Details | the existing `coverAccent` (already computed) | the accent |
+| Home | the active hero slide's palette colour | the accent |
+| Player | the player's cover colour (the adaptive-player pipeline's value) | the accent |
+| History / updates / downloads / the catalog + genre grids | `AmbientContentBinder` on their lists | the accent |
+| Settings, More, extensions, trackers, onboarding steps | none — the ambient look (option 2) | by design |
+
+`AmbientContentBinder(urls: List<String?>)` lives in designsystem: it keeps a
+small in-memory LRU (url → ARGB, 64 entries) around `CoverColorExtractor`, so
+scrolling a grid never re-extracts; it re-binds only when the first 6 urls
+change; it logs `Anikuta:Core:DesignSystem:Ambient` on every bind and every
+skip.
+
+## 4. What the user sees (the three picks)
+
+* **Normal** — exactly today.
+* **Ambient** — every screen gets a soft two-glow field tinted by the accent
+  (and the welcome screen's warm ember), each screen's glows sitting somewhere
+  slightly different; switching screens crossfades the field; home + details
+  carry it at the top.
+* **Content** — library: the covers on screen tint the field; search: the
+  results tint it; details + player: the title's own colours; home: the active
+  hero. Screens without content fall back to the ambient look.
+
+## 5. The build order (each step a CI gate)
+
+1. The vocabulary + the painter + the preference + the setting row + the
+   AppRoot wiring + the migration. NORMAL default → a build gate proves
+   nothing else moved.
+2. The content binders (library, search, catalog grids, details, home, player).
+3. The audit pass: every screen in the user's list opened in both AMBIENT and
+   CONTENT — the checklist in §7.
+
+## 6. The risks (named, with the answer)
+
+| Risk | Answer |
+|---|---|
+| A transparent screen shows the PREVIOUS screen through during the nav crossfade | The root painter is BEHIND the whole nav container; a leaving screen fades out over the same field — there is nothing beneath to leak |
+| Text over a glow loses contrast | The glows cap at 20% alpha (the welcome screen's own number); lists sit on the base colour outside the TOP focus |
+| A dialog / sheet that used `background` goes transparent | The migration touches the SCREEN-ROOT paints (the 50 `.background(` roots + the blur overlays + the header); sheets and dialogs keep `background` — they must stay opaque |
+| The player's black canvas | The player keeps its black video canvas; the field shows only in the non-video chrome (the loading state, the episode drawer) |
+| Battery | One clock, draw-phase only, no steady-state allocations; NORMAL composes nothing |
+
+## 7. The device checklist (the logical user flow)
+
+1. Settings → Appearance → General → Display: a 3-way "Background style" sits right under AMOLED — Normal is selected after the update.
+2. Pick **Ambient**: the settings screen itself takes the field immediately (no restart, no flicker).
+3. Walk More → each settings subpage → back: the glows sit somewhere different per screen and CROSSFADE (no pop), the collapsing header is see-through (no solid strip).
+4. Home: the tint is at the top, the rail and the rows stay calm; open a details page: the tint follows at the top.
+5. Library, Search, History, Downloads, Trackers: the field is there; scrolling stays smooth (no stutter in the list).
+6. Switch the accent palette (Lime → another): the glows recolour.
+7. Turn AMOLED on: the base goes black, the glows remain.
+8. Pick **Content**: Library — the covers on screen tint the field; scroll → the tint follows; Search → the results tint it; Details → the title's colour; Player → the title's colour in the loading state.
+9. An empty library / a failed search: the field is the ambient look (no plain flash, no spinner).
+10. Pick **Normal**: every screen is solid again — identical to before.
+11. The onboarding later steps (a fresh install or "replay onboarding"): the field is behind "make it yours", details, player, notifications, download folder, restore backup.
+12. Rotate / background-and-return: the field resumes where it paused (no leap), no crash in the settings search.

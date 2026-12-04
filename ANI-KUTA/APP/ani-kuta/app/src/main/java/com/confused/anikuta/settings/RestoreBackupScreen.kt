@@ -175,7 +175,7 @@ fun RestoreBackupScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.screenBackground)) {
         CollapsingHeader(title = "Restore", collapsed = collapsed, onBack = onBack)
 
         Box(modifier = Modifier.fillMaxSize()) {

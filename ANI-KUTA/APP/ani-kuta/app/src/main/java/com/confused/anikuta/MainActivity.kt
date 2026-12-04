@@ -257,6 +257,11 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                 com.confused.anikuta.error.BootWatchdog.firstFrameRendered()
             }
             val prefs = koinInject<ThemePreferences>()
+            val backgroundStyle = prefs.backgroundStyle.value
+            // ROUND 188: the ONE hoisted content colour (see AmbientContentState).
+            val ambientContent = androidx.compose.runtime.remember {
+                com.confused.anikuta.core.designsystem.theme.AmbientContentState()
+            }
             val themeMode = prefs.themeMode.value
             val amoled = prefs.amoled.value
             // Accent seed: resolves CUSTOM → stored custom accent, else preset seed.
@@ -281,7 +286,16 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                 accentSeed = accentSeed,
                 customTheme = customTheme,
             ) {
-                AppRoot()
+                // ROUND 188: the background system's two locals around the
+                // whole app - the active style (every migrated paint site
+                // reads it through ColorScheme.screenBackground) + the
+                // hoisted content colour.
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.confused.anikuta.core.designsystem.theme.LocalBackgroundStyle provides backgroundStyle,
+                    com.confused.anikuta.core.designsystem.theme.LocalAmbientContent provides ambientContent,
+                ) {
+                    AppRoot()
+                }
             }
         }
     }
@@ -1192,6 +1206,9 @@ fun AppRoot() {
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
         ) {
+            // ROUND 188: the ONE ambient field, behind every screen (the root
+            // Box above stays the OPAQUE base - never migrate this paint).
+            AmbientNavBackground(currentKey)
         // ── D-320: shared-element navigation shell ──
         // SharedTransitionLayout + AnimatedContent replace the plain
         // `when (currentKey)` switch so covers can morph between screens
@@ -3568,4 +3585,45 @@ private fun isDownloadFolderReady(
         androidx.documentfile.provider.DocumentFile.fromTreeUri(context, uri)
     }.getOrNull() ?: return false
     return tree.canWrite()
+}
+
+/**
+ * ROUND 188 (the user's order - the v1.1.122 device report): the ONE ambient
+ * field behind every screen. The root Box paints the opaque base; this paints
+ * the glows OVER it - under NORMAL it composes nothing at all.
+ *
+ * - The seed = the screen's nav key (its identity + arguments), so every
+ *   screen composes its own stable field and a sub-page with another query
+ *   sits somewhere else.
+ * - Home + details carry the field at the TOP (the hero portion); every
+ *   other screen gets the welcome screen's layout.
+ * - The glow colours: the accent (AMBIENT) or the hoisted content colour
+ *   (CONTENT - until one exists it is the accent, so there is never a flash
+ *   of plain).
+ * The design: IMPROVEMENTS-TO-DO-2/12.
+ */
+@Composable
+private fun AmbientNavBackground(currentKey: Any?) {
+    val prefs = koinInject<ThemePreferences>()
+    val style = prefs.backgroundStyle.value
+    if (style == com.confused.anikuta.core.designsystem.theme.BackgroundStyle.NORMAL) return
+
+    val accent = MaterialTheme.colorScheme.primary
+    val dark = androidx.compose.ui.graphics.luminance(MaterialTheme.colorScheme.background) < 0.5f
+    val content = com.confused.anikuta.core.designsystem.theme.LocalAmbientContent.current
+    val focus = if (currentKey is AnimeBrowseKey || currentKey is AnimeDetailsKey) {
+        com.confused.anikuta.core.designsystem.theme.AmbientFocus.TOP
+    } else {
+        com.confused.anikuta.core.designsystem.theme.AmbientFocus.FULL
+    }
+    val spec = com.confused.anikuta.core.designsystem.theme.ambientSpec(
+        style = style,
+        seed = currentKey.toString().hashCode(),
+        focus = focus,
+        accent = accent,
+        contentA = content.primary,
+        contentB = content.secondary,
+        dark = dark,
+    )
+    com.confused.anikuta.core.designsystem.theme.AmbientBackground(spec = spec)
 }

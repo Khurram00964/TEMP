@@ -514,7 +514,7 @@ internal fun CsWatchPage(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.screenBackground),
     ) {
         // ── Top bar area — collapses on scroll; the player slides up flush
         //    below the status bar (the aniyomi pattern, replicated). ──
@@ -913,7 +913,7 @@ internal fun CsWatchPage(
                     if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                     else listState.firstVisibleItemScrollOffset.toFloat()
                 },
-                backgroundColor = MaterialTheme.colorScheme.background,
+                backgroundColor = MaterialTheme.colorScheme.screenBackground,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }

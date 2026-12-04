@@ -46,7 +46,7 @@ fun TorrentSettingsScreen(
     var enabled by remember { mutableStateOf(gateway.isEnabled()) }
     var showDisclaimer by remember { mutableStateOf(false) }
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.screenBackground)) {
         Column(modifier = Modifier.fillMaxSize()) {
             CollapsingHeader(
                 title = "Torrent",

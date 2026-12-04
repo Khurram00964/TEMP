@@ -94,7 +94,7 @@ fun UpdatesScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.screenBackground),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             CollapsingHeader(
@@ -313,7 +313,7 @@ fun UpdatesScreen(
                         if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else listState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.background,
+                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
                     enabled = selectedTab == 0,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )

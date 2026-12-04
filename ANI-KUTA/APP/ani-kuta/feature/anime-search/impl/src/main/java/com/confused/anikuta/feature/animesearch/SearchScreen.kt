@@ -334,7 +334,7 @@ fun SearchScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.screenBackground),
     ) {
         SearchTopBar(
             collapsed = collapsed,
@@ -769,7 +769,7 @@ fun SearchScreen(
                         else -> scrollState.value.toFloat()
                     }
                 },
-                backgroundColor = MaterialTheme.colorScheme.background,
+                backgroundColor = MaterialTheme.colorScheme.screenBackground,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }

@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.confused.anikuta.core.designsystem.theme.AccentColors
 import com.confused.anikuta.core.designsystem.theme.AccentPreset
+import com.confused.anikuta.core.designsystem.theme.BackgroundStyle
 import com.confused.anikuta.core.designsystem.theme.CustomThemeColors
 import com.confused.anikuta.core.preferences.PreferenceStore
 
@@ -60,6 +61,13 @@ class ThemePreferences(private val store: PreferenceStore) {
      */
     val customTheme = mutableStateOf(loadCustomTheme())
 
+    // ROUND 188: the background system - NORMAL (the historical solid look,
+    // the default) / AMBIENT / CONTENT. The design: IMPROVEMENTS-TO-DO-2/12.
+    val backgroundStyle = mutableStateOf(
+        runCatching { BackgroundStyle.valueOf(store.getString(KEY_BACKGROUND_STYLE, BackgroundStyle.NORMAL.name)) }
+            .getOrDefault(BackgroundStyle.NORMAL)
+    )
+
     val adaptiveColorsDetails = mutableStateOf(store.getBoolean(KEY_ADAPTIVE_DETAILS, true))
 
     val adaptiveColorsPlayer = mutableStateOf(store.getBoolean(KEY_ADAPTIVE_PLAYER, true))
@@ -97,6 +105,11 @@ class ThemePreferences(private val store: PreferenceStore) {
         store.putInt(KEY_CUSTOM_CARD, colors.card.toArgb())
         store.putInt(KEY_CUSTOM_CARD_HEADING, colors.cardHeading.toArgb())
         store.putInt(KEY_CUSTOM_CARD_DESCRIPTION, colors.cardDescription.toArgb())
+    }
+
+    fun setBackgroundStyle(value: BackgroundStyle) {
+        backgroundStyle.value = value
+        store.putString(KEY_BACKGROUND_STYLE, value.name)
     }
 
     fun setAdaptiveColorsDetails(value: Boolean) {
@@ -163,6 +176,7 @@ class ThemePreferences(private val store: PreferenceStore) {
         private const val KEY_AMOLED = "amoled"
         private const val KEY_ACCENT_PRESET = "accent_preset"
         private const val KEY_CUSTOM_ACCENT = "custom_accent_color"
+        private const val KEY_BACKGROUND_STYLE = "background_style"
         private const val KEY_ADAPTIVE_DETAILS = "adaptive_colors_details"
         private const val KEY_ADAPTIVE_PLAYER = "adaptive_colors_player"
         private const val KEY_HEADER_BLUR = "header_blur_effect"

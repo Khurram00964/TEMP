@@ -4417,7 +4417,7 @@ private fun MinimizedMode(
                     if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                     else listState.firstVisibleItemScrollOffset.toFloat()
                 },
-                backgroundColor = MaterialTheme.colorScheme.background,
+                backgroundColor = MaterialTheme.colorScheme.screenBackground,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         } // end Box

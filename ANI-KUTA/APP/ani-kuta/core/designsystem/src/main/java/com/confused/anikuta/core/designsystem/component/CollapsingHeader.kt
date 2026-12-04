@@ -119,7 +119,9 @@ fun CollapsingHeader(
     )
 
     Surface(
-        color = MaterialTheme.colorScheme.background,
+        // ROUND 188: see-through under an ambient background style (the
+        // design system's one rule - ColorScheme.screenBackground).
+        color = MaterialTheme.colorScheme.screenBackground,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(

@@ -314,7 +314,7 @@ fun NotificationPosterSettingsScreen(
         listState = lazyListState,
     )
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.screenBackground)) {
         Column(modifier = Modifier.fillMaxSize()) {
             CollapsingHeader(
                 title = "Notification poster",
@@ -650,7 +650,7 @@ fun NotificationPosterSettingsScreen(
                 }
                 ScrollBlurOverlay(
                     scrollOffset = { lazyListState.firstVisibleItemScrollOffset.toFloat() },
-                    backgroundColor = MaterialTheme.colorScheme.background,
+                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

@@ -374,7 +374,7 @@ fun PlayerEpisodeListSettingsScreen(
     // height + the row gap, scaled by the collapse fraction.
     val hidePx = previewCollapse.hidePx
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.screenBackground)) {
         Column(modifier = Modifier.fillMaxSize()) {
             CollapsingHeader(
                 // ROUND 105 (WS-C): retitled to match the Appearance entry
@@ -973,7 +973,7 @@ fun PlayerEpisodeListSettingsScreen(
                         if (lazyListState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else lazyListState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.background,
+                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }

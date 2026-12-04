@@ -488,7 +488,7 @@ fun HomeGenresScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.screenBackground)
             .verticalScroll(rememberScrollState()),
     ) {
         val meta = (state as? HomeGenresUiState.Content)?.meta
@@ -819,7 +819,7 @@ private fun HomeCategoryGridScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.screenBackground),
     ) {
         val meta = when (val s = state) {
             is HomeCategoryUiState.Content -> "${s.titles.size} titles · $metaNote"

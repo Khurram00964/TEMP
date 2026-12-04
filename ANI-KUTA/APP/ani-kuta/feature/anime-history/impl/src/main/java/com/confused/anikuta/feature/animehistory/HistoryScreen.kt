@@ -101,7 +101,7 @@ fun HistoryScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.screenBackground),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             CollapsingHeader(
@@ -193,7 +193,7 @@ fun HistoryScreen(
                                     if (listState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                                     else listState.firstVisibleItemScrollOffset.toFloat()
                                 },
-                                backgroundColor = MaterialTheme.colorScheme.background,
+                                backgroundColor = MaterialTheme.colorScheme.screenBackground,
                                 modifier = Modifier.align(Alignment.TopCenter),
                             )
                         }

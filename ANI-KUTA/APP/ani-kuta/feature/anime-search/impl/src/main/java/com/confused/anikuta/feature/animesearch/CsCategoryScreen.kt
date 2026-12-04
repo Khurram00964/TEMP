@@ -93,7 +93,7 @@ fun CsCategoryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.screenBackground),
     ) {
         CollapsingHeader(
             title = sectionTitle,
@@ -145,7 +145,7 @@ fun CsCategoryScreen(
                     if (gridState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                     else gridState.firstVisibleItemScrollOffset.toFloat()
                 },
-                backgroundColor = MaterialTheme.colorScheme.background,
+                backgroundColor = MaterialTheme.colorScheme.screenBackground,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }

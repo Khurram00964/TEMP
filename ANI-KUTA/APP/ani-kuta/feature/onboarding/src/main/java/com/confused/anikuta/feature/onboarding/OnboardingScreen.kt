@@ -247,7 +247,7 @@ fun OnboardingScreen(
         if (folderValid) OnboardingPermissions.describeFolderPath(context, folderUri) else null
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.screenBackground)) {
         // Direction-aware slide + fade between steps.
         AnimatedContent(
             targetState = stepIndex,

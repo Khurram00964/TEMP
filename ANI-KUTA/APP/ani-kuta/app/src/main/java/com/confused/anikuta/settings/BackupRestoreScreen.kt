@@ -294,7 +294,7 @@ fun BackupRestoreScreen(
     }
 
 
-    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.screenBackground)) {
         CollapsingHeader(title = "Backup & restore", collapsed = collapsed, onBack = onBack)
 
         Box(modifier = Modifier.fillMaxSize()) {
@@ -552,7 +552,7 @@ fun BackupRestoreScreen(
                     if (lazyListState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                     else lazyListState.firstVisibleItemScrollOffset.toFloat()
                 },
-                backgroundColor = MaterialTheme.colorScheme.background,
+                backgroundColor = MaterialTheme.colorScheme.screenBackground,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         }

@@ -1149,7 +1149,7 @@ fun DetailsScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
+                .background(MaterialTheme.colorScheme.screenBackground),
         ) {
             when (val s = state) {
                 is DetailsState.Loading -> {
@@ -1851,7 +1851,7 @@ fun DetailsScreen(
                             if (lazyListState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                             else lazyListState.firstVisibleItemScrollOffset.toFloat()
                         },
-                        backgroundColor = MaterialTheme.colorScheme.background,
+                        backgroundColor = MaterialTheme.colorScheme.screenBackground,
                         modifier = Modifier.align(Alignment.TopCenter),
                     )
 

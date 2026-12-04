@@ -172,7 +172,7 @@ fun PlayerSettingsScreen(
         listState = lazyListState,
     )
 
-    Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+    Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.screenBackground)) {
         Column(modifier = Modifier.fillMaxWidth()) {
             CollapsingHeader(
                 title = "Player",
@@ -478,7 +478,7 @@ fun PlayerSettingsScreen(
                         if (lazyListState.firstVisibleItemIndex > 0) Float.MAX_VALUE
                         else lazyListState.firstVisibleItemScrollOffset.toFloat()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.background,
+                    backgroundColor = MaterialTheme.colorScheme.screenBackground,
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
             }
