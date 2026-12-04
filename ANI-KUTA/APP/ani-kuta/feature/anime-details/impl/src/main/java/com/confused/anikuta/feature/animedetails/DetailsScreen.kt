@@ -1512,9 +1512,8 @@ fun DetailsScreen(
                         // single-video title (a movie) gets ONE prominent
                         // download card above its lone episode row - the same
                         // download path and the same states as the row control.
-                        val movieEpisode = remember(episodeState) {
-                            (episodeState as? EpisodeState.Loaded)?.episodes?.singleOrNull()
-                        }
+                        // A plain read - the list scope is not a composable scope.
+                        val movieEpisode = (episodeState as? EpisodeState.Loaded)?.episodes?.singleOrNull()
                         val showMovieDownload = movieEpisode != null && effectiveLinkedSource != null
                         if (showMovieDownload) {
                             item {

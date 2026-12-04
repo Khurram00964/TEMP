@@ -179,3 +179,48 @@ skip.
 10. Pick **Normal**: every screen is solid again — identical to before.
 11. The onboarding later steps (a fresh install or "replay onboarding"): the field is behind "make it yours", details, player, notifications, download folder, restore backup.
 12. Rotate / background-and-return: the field resumes where it paused (no leap), no crash in the settings search.
+
+## 8. ROUND 189 - the v1.1.124 device report, and what changed (as built)
+
+**The report:** the field looked good ONLY on the welcome screen. Settings,
+genres, search, details, home all read "bad / broken": the blur at the top of
+a scrolled page, the search page's top separate from its body, the home hero
+"very strictly cut" at the bottom, Content mode "just used the same ambient
+look". Ordered: on by default, the choice in the setup wizard, AMOLED locks it.
+
+### The three real causes (none of them was the glow colours)
+
+| Symptom | Cause | The fix |
+|---|---|---|
+| The "blur" at the top broke when scrolling | `ScrollBlurOverlay` is a GRADIENT SCRIM in the background colour, not a blur. Round 188 pointed it at `screenBackground`, which is TRANSPARENT under an ambient style - the scrim vanished and scrolled content ran into the header | A new token, `ColorScheme.headerScrim`: the field's OWN colour just under the top edge. The field is analytic (`AmbientSpec.colorAt` is the painter's formula), so the header scrim continues the field instead of cutting it. 44 scrim sites + `CollapsingHeader` |
+| Search: top separate from the body | `SearchTopBar`'s Surface painted the opaque scheme background - never migrated | It wears `headerScrim` (the library header too) |
+| Home hero: a hard line at the bottom | The wash covered its blurred art with the background colour at the last row. Under an ambient style that colour is transparent - the art was simply cut | The art now fades out ITSELF: a destination-in mask over an offscreen layer (`graphicsLayer { compositingStrategy = Offscreen }` + `drawWithContent`). Normal keeps the historical cover-up |
+| Content mode = the ambient look | The round-188 memo cached a TIMED-OUT extraction as a permanent failure - one slow first load left the field on the accent forever | Only a definite "no swatch" is memoised; a timeout retries on the next bind; the lookups run in parallel; a content colour leads at 34% |
+
+### The composition, reworked
+
+The field is **top-anchored on every screen**: one wash hanging from above the
+top edge (its horizontal anchor shifted by the screen's seed, radius 0.95-1.15
+of the width), so it always reads as the same intentional surface under a
+pinned header - never a blob stranded under a list row. FULL adds a quiet
+second glow in the opposite bottom corner (the welcome screen's ember);
+TOP (home + details) is the stronger hero-only variant. The motion is a 9s
+strength breathe (the anchors do not drift - a pinned header's colour stays
+exact) and the 700ms crossfade between screens.
+
+### The rules that changed
+
+- **AMBIENT is the default** (a fresh install and the setup wizard's later
+  steps get the field).
+- **AMOLED black wins:** while "AMOLED black surfaces" is on the style rests on
+  Normal and the control ignores taps (its caption says why). The custom
+  palette ignores AMOLED by design - there the pick still applies.
+- **The setup wizard's theme step** carries a "Color backgrounds" row under
+  the AMOLED row (the same glass row, parameterised).
+- A mid-screen pinned zone passes its own height fraction to
+  `ColorScheme.fieldColorAt(fractionY)`.
+
+### Still not verifiable from here
+
+The device look itself. The checklist in section 7 stands, with station 11 now
+expected by default (the wizard's later steps carry the field).
