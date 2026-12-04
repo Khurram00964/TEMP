@@ -375,7 +375,9 @@ class HomeGenresViewModel(
             return
         }
         val hasAniList = pools.any { it.source == HomeSource.ANILIST }
-        val groups = buildGroups(pools)
+        // One pool: its own vocabulary (+ the AniList tags row).
+        val only = pools.first()
+        val groups = listOf(HomeGenreGroup("Genres", poolGenres(only), feeds = listOf(only.name)))
         val withTags = if (hasAniList) groups + tagsGroup() else groups
         publish(withTags)
         if (hasAniList && homePreferences.isPopularTagsStale()) fetchTags()

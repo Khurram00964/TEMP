@@ -885,7 +885,7 @@ private fun HeroWashUnderlay(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { compositStrategy = CompositingStrategy.Offscreen }
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
                         drawRect(
@@ -1494,57 +1494,6 @@ internal fun splitHeroTitle(title: String): HeroTitleParts {
 /** One hero dot — 24×34dp tap target; lit = a 22×7dp pill track carrying the
  * auto-advance countdown fill (restarts per cycle, waits out the hold-off). */
 @Composable
-/**
- * ROUND 189 (the v1.1.124 device report - "those should be handled in a much
- * more proper way... showing 40 dots is not the appropriate way"): the long
- * hero's position meter - a slim track whose thumb is the viewer's share of
- * the whole hero, plus an honest "position / total" readout. A hero of up to
- * [HERO_DOT_LIMIT] slides keeps the dots (a single source or type = 5).
- */
-@Composable
-private fun HeroMeter(count: Int, position: Int, modifier: Modifier = Modifier) {
-    val progress = if (count <= 1) 1f else (position + 1) / count.toFloat()
-    val thumbX by animateDpAsState(
-        targetValue = 72.dp * progress,
-        animationSpec = tween(Motion.DurationStandard, easing = FastOutSlowInEasing),
-        label = "heroMeterThumb",
-    )
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .width(84.dp)
-                .height(16.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
-                .padding(vertical = 6.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .offset(x = thumbX)
-                    .width(12.dp)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.primary),
-            )
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = "${position + 1} / $count",
-            fontFamily = RobotoFamily,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** The most slides that still wear the dots; beyond it the hero wears [HeroMeter]. */
-private const val HERO_DOT_LIMIT = 9
-
 private fun HeroDot(    lit: Boolean,
     cycleId: Int,
     manualUntil: Long,
@@ -2584,3 +2533,54 @@ private fun HomeErrorState(message: String, onRetry: () -> Unit) {
         }
     }
 }
+
+/**
+ * ROUND 189 (the v1.1.124 device report - "those should be handled in a much
+ * more proper way... showing 40 dots is not the appropriate way"): the long
+ * hero's position meter - a slim track whose thumb is the viewer's share of
+ * the whole hero, plus an honest "position / total" readout. A hero of up to
+ * [HERO_DOT_LIMIT] slides keeps the dots (a single source or type = 5).
+ */
+@Composable
+private fun HeroMeter(count: Int, position: Int, modifier: Modifier = Modifier) {
+    val progress = if (count <= 1) 1f else (position + 1) / count.toFloat()
+    val thumbX by animateDpAsState(
+        targetValue = 72.dp * progress,
+        animationSpec = tween(Motion.DurationStandard, easing = FastOutSlowInEasing),
+        label = "heroMeterThumb",
+    )
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(84.dp)
+                .height(16.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
+                .padding(vertical = 6.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .offset(x = thumbX)
+                    .width(12.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = "${position + 1} / $count",
+            fontFamily = RobotoFamily,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** The most slides that still wear the dots; beyond it the hero wears [HeroMeter]. */
+private const val HERO_DOT_LIMIT = 9

@@ -166,7 +166,7 @@ class HomeFeedProvider(
                     HomeFeed.TMDB_DONGHUA_TV -> tmdbApi.discoverTv(
                         originCountries = "CN",
                         withGenre = TmdbApi.GENRE_ANIMATION,
-                        andGenre = id,
+                        andGenre = tvId,
                         page = page,
                     )
                     HomeFeed.TMDB_CN_DRAMA -> tmdbApi.discoverTv(

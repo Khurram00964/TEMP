@@ -116,6 +116,10 @@ import androidx.compose.material.icons.filled.Star  // Phase 4
 import androidx.compose.material.icons.filled.StarBorder  // Phase 4
 import com.confused.anikuta.core.designsystem.theme.screenBackground
 import com.confused.anikuta.core.designsystem.theme.headerScrim
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 
 /**
  * Details screen — complete UI overhaul matching the old project's design.
@@ -1504,6 +1508,41 @@ fun DetailsScreen(
                             }
                         } else displayEpisodes.orEmpty()
 
+                        // ROUND 189 (the user's order - the movie download button): a
+                        // single-video title (a movie) gets ONE prominent
+                        // download card above its lone episode row - the same
+                        // download path and the same states as the row control.
+                        val movieEpisode = remember(episodeState) {
+                            (episodeState as? EpisodeState.Loaded)?.episodes?.singleOrNull()
+                        }
+                        val showMovieDownload = movieEpisode != null && effectiveLinkedSource != null
+                        if (showMovieDownload) {
+                            item {
+                                val movieDownloadState = viewModel.downloadStateFor(movieEpisode!!)
+                                    ?: EpisodeDownloadState.NotDownloaded
+                                MovieDownloadCard(
+                                    state = movieDownloadState,
+                                    onDownload = {
+                                        currentEpisode = movieEpisode
+                                        // The row control's gated branch, unchanged.
+                                        if (viewModel.isLinkedSourceCloudStream()) {
+                                            resolverDownloadMode = false
+                                            routeToCsDownload(movieEpisode)
+                                        } else {
+                                            resolverDownloadMode = true
+                                            viewModel.resolveEpisode(movieEpisode)
+                                            showResolverSheet = true
+                                        }
+                                    },
+                                    onPause = { viewModel.pauseEpisodeDownload(movieEpisode) },
+                                    onResume = { viewModel.resumeEpisodeDownload(movieEpisode) },
+                                    onCancel = { viewModel.cancelEpisodeDownload(movieEpisode) },
+                                    onRetry = { viewModel.retryEpisodeDownload(movieEpisode) },
+                                    onDelete = { viewModel.deleteDownloadedEpisode(movieEpisode) },
+                                    onPlay = { onEpisodeClick(movieEpisode, false) },
+                                )
+                            }
+                        }
                         item {
                             EpisodesSection(
                                 linkedSource = effectiveLinkedSource,
@@ -1661,6 +1700,8 @@ fun DetailsScreen(
                                     var lazyIndex = 3 // EpisodesSection is the 4th fixed item
                                     if (showNextEpisode && nextEpisodeInfo != null) lazyIndex++
                                     if (showSubDubSwitcher) lazyIndex++
+                                    // ROUND 189: the movie download card sits above the list.
+                                    if (showMovieDownload) lazyIndex++
                                     lazyIndex += if (rowStyleKey == "GRID") idx / 2 else idx
                                     detailsLazyListState.animateScrollToItem(lazyIndex)
                                     highlightEpisode = targetEpisode
@@ -4501,3 +4542,172 @@ private fun episodeAudioVariantOf(scanlator: String?, name: String): String =
             else -> ""
         }
     }
+
+/**
+ * ROUND 189 (the user's order - "the movie download button... implement it
+ * properly"): THE MOVIE DOWNLOAD CARD. A movie lists ONE episode, so its row
+ * control was a lone small icon under a whole page of poster. This card says
+ * what will happen and shows the truth at every step - the icon tile, the
+ * state line and ONE primary action per state:
+ *
+ * | state | action |
+ * |---|---|
+ * | not downloaded / failed | Download / Retry |
+ * | resolving / queued | a spinner / Cancel |
+ * | downloading (a live progress bar + the percent) | Pause |
+ * | paused | Resume |
+ * | downloaded | Play (offline) + Delete |
+ *
+ * Every action is the episode row's own handler - one download pipeline.
+ */
+@Composable
+private fun MovieDownloadCard(
+    state: EpisodeDownloadState,
+    onDownload: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onCancel: () -> Unit,
+    onRetry: () -> Unit,
+    onDelete: () -> Unit,
+    onPlay: () -> Unit,
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val busy = state is EpisodeDownloadState.Resolving || state is EpisodeDownloadState.Retrying
+
+    val title = when (state) {
+        EpisodeDownloadState.Downloaded -> "Movie downloaded"
+        else -> "Download movie"
+    }
+    val line = when (val current = state) {
+        EpisodeDownloadState.NotDownloaded -> "Save it here and watch it offline."
+        EpisodeDownloadState.Resolving -> "Finding the video..."
+        EpisodeDownloadState.Queued -> "Queued - it starts next."
+        is EpisodeDownloadState.Downloading -> "Downloading - ${current.progress}%"
+        EpisodeDownloadState.Retrying -> "The download dropped - retrying..."
+        EpisodeDownloadState.Paused -> "Paused - resume any time."
+        EpisodeDownloadState.Downloaded -> "Ready to watch offline."
+        is EpisodeDownloadState.Error -> current.message ?: "The download failed."
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.6f),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(primary.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val tileIcon = when (state) {
+                        EpisodeDownloadState.Downloaded -> Icons.Filled.CheckCircle
+                        is EpisodeDownloadState.Error -> Icons.Filled.ErrorOutline
+                        else -> Icons.Filled.Download
+                    }
+                    Icon(
+                        imageVector = tileIcon,
+                        contentDescription = null,
+                        tint = primary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        fontFamily = RobotoFamily,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = onSurface,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = line,
+                        fontFamily = RobotoFamily,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (state is EpisodeDownloadState.Error) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            muted
+                        },
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                when (val current = state) {
+                    EpisodeDownloadState.Resolving, EpisodeDownloadState.Retrying -> {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    }
+                    EpisodeDownloadState.Queued -> {
+                        TextButton(onClick = onCancel) { Text(text = "Cancel") }
+                    }
+                    is EpisodeDownloadState.Downloading -> {
+                        TextButton(onClick = onPause) {
+                            Icon(imageVector = Icons.Filled.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(text = "Pause")
+                        }
+                    }
+                    EpisodeDownloadState.Paused -> {
+                        TextButton(onClick = onResume) {
+                            Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(text = "Resume")
+                        }
+                    }
+                    EpisodeDownloadState.Downloaded -> {
+                        Column(horizontalAlignment = Alignment.End) {
+                            TextButton(onClick = onPlay) {
+                                Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(text = "Play")
+                            }
+                            TextButton(onClick = onDelete) { Text(text = "Delete", color = MaterialTheme.colorScheme.error) }
+                        }
+                    }
+                    is EpisodeDownloadState.Error -> {
+                        TextButton(onClick = onRetry) {
+                            Icon(imageVector = Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(text = "Retry")
+                        }
+                    }
+                    EpisodeDownloadState.NotDownloaded -> {
+                        TextButton(onClick = onDownload) {
+                            Icon(imageVector = Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(text = "Download")
+                        }
+                    }
+                }
+            }
+            if (downloadPercent(state) >= 0) {
+                Spacer(modifier = Modifier.height(10.dp))
+                LinearProgressIndicator(
+                    progress = { downloadPercent(state) / 100f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp)),
+                    trackColor = primary.copy(alpha = 0.16f),
+                )
+            }
+        }
+    }
+}
+
+/** The download percent while downloading, -1 otherwise. */
+private fun downloadPercent(state: EpisodeDownloadState): Int =
+    (state as? EpisodeDownloadState.Downloading)?.progress ?: -1
