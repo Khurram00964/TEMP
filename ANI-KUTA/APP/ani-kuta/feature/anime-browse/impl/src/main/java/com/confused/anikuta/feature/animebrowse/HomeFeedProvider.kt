@@ -94,7 +94,9 @@ class HomeFeedProvider(
             // Today's lineup, the best-rated shows first (the unscored sink).
             tvmazeApi.scheduleForCountry(today)
                 .map { it.toHomeCard() }
+                // The rated shows lead; the day's unrated tail stays off the pool.
                 .sortedByDescending { it.score ?: -1 }
+                .take(HOME_POOL_SIZE)
 
         HomeFeed.SIMKL_TRENDING_ALL ->
             simkl("movies", HomeType.MOVIES) + simkl("tv", HomeType.WESTERN_SERIES)

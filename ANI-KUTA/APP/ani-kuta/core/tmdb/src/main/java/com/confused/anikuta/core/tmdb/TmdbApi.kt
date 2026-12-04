@@ -60,6 +60,22 @@ class TmdbApi(
         /** The Animation genre id (the donghua / drama type splits key on it). */
         const val GENRE_ANIMATION = 16
 
+        /**
+         * ROUND 187 (the device report - the All genres index): the per-media-type
+         * genre lists, in TMDB's own order - the index shows each selected type
+         * its OWN vocabulary (a movies-only home never sees "Soap" or "Talk").
+         */
+        val MOVIE_GENRES: List<String> = listOf(
+            "Action", "Adventure", "Animation", "Comedy", "Crime", "Documentary", "Drama",
+            "Family", "Fantasy", "History", "Horror", "Music", "Mystery", "Romance",
+            "Science Fiction", "TV Movie", "Thriller", "War", "Western",
+        )
+        val TV_GENRES: List<String> = listOf(
+            "Action & Adventure", "Animation", "Comedy", "Crime", "Documentary", "Drama",
+            "Family", "Kids", "Mystery", "News", "Reality", "Sci-Fi & Fantasy", "Soap",
+            "Talk", "War & Politics", "Western",
+        )
+
         /** ROUND 186: whether the key is present (no log - a plain read for the planners). */
         val isConfigured: Boolean get() = TrackerKeys.TMDB_API_KEY.isNotBlank()
 

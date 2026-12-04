@@ -211,6 +211,14 @@ class HomeViewModel(
     private val _catalogFeeds = MutableStateFlow<List<HomeFeed>?>(null)
     val catalogFeeds: StateFlow<List<HomeFeed>?> = _catalogFeeds.asStateFlow()
 
+    /**
+     * How many leading cards of [trending] are the HERO. The single-pool home
+     * keeps the fixed [HERO_COUNT]; the multi-pool feed carries five per pool
+     * (the device report: the screen still cut it to five, discarding the rest).
+     */
+    private val _heroCount = MutableStateFlow(HERO_COUNT)
+    val heroCount: StateFlow<Int> = _heroCount.asStateFlow()
+
     /** Why the feed section is empty while the home still shows - never a blank. */
     private val _feedNotice = MutableStateFlow<String?>(null)
     val feedNotice: StateFlow<String?> = _feedNotice.asStateFlow()
@@ -326,6 +334,7 @@ class HomeViewModel(
                 fieldCoversFetched = false
             }
             _genreChips.value = emptyList()
+            _heroCount.value = HERO_COUNT
             loadTrendingCacheFirst(force)
         } else {
             loadPools(plan, force)
@@ -549,6 +558,7 @@ class HomeViewModel(
         _feedNotice.value = null
         _genreChips.value = HomeFeedMerge.genreChips(pools, MOOD_GENRES)
         val ranked = HomeFeedMerge.ranked(pools)
+        _heroCount.value = HomeFeedMerge.hero(pools).size
         onTrending(ranked.map { it.toAniListAnime() })
         // The field follows the POOLS (spec H-3 - no stale anime covers).
         _fieldCovers.value = HomeFeedMerge.fieldSample(pools)

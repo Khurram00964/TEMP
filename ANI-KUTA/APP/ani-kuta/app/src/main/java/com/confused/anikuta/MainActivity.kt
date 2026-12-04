@@ -1368,8 +1368,8 @@ fun AppRoot() {
                 onBack = pop,
                 onOpen = { kind, name -> pushKey(HomeGenreKey(kind = kind, name = name)) },
                 pools = currentKey.feeds,
-                onOpenSourceGenre = { genre ->
-                    pushKey(HomePoolGenreKey(feeds = currentKey.feeds, genre = genre))
+                onOpenSourceGenre = { feeds, genre ->
+                    pushKey(HomePoolGenreKey(feeds = feeds, genre = genre))
                 },
             )
             is HomePoolGenreKey -> HomePoolGenreScreen(

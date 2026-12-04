@@ -263,7 +263,10 @@ fun HomeScreen(
     // historical behaviour untouched.
     val showSuggested = if (catalogFeeds != null) fieldCovers.isNotEmpty() else true
 
-    val heroSlides = remember(trending) { trending.take(HomeViewModel.HERO_COUNT) }
+    // ROUND 187 (the device report): the hero is as long as the feed says - five
+    // cards per pool on the multi-pool feed (the fixed cut discarded the rest).
+    val heroCount by viewModel.heroCount.collectAsState()
+    val heroSlides = remember(trending, heroCount) { trending.take(heroCount) }
     // distinctBy: the rail's item keys are the card ids - unique by construction.
     val trendingRanked = remember(trending) {
         trending.distinctBy { it.id }.mapIndexed { index, anime -> index + 1 to anime }

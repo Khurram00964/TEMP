@@ -123,7 +123,9 @@ HomePool(source, type, cards, ranking: List<HomeCard> = the provider's own order
 - A section with zero cards after every pool contributed → the section is HIDDEN (no empty head, no blank rail, no demo covers).
 - One pool's failure → logged with its feed name + reason, the others render, and ONE toast names the sources that did not load.
 - EVERY pool failed AND no cache: the full-screen `HomeState.Error` carrying the per-source reasons when nothing else is on screen; otherwise the feed section goes away and an inline notice sits where the hero was (the reason + Retry) — the top bar always stays.
-- A cache hit renders first, the refresh replaces it in place.
+- A cache hit renders first, the refresh replaces it in place. An EXPIRED cache is still served while it refreshes (the single-pool home's rule - a stale feed beats a blank one).
+- A failed pull-to-refresh NEVER blanks a working feed: nothing came back, the screen already serves this plan's cards → they stay, one toast names the failed sources (a NEW plan that fails still clears + explains).
+- The preload CAPS: the hero warms its first 10 slides, the rail its first 24 posters (the anime-only home sits under both → unchanged); the rail's items are keyed by card identity with the animated placement (the airs rows' pattern) - a refresh that reorders the ranking glides instead of snapping.
 
 ## 5. THE AIRS — the contract is kept, the coverage is stated
 
@@ -163,8 +165,8 @@ HomePool(source, type, cards, ranking: List<HomeCard> = the provider's own order
 | #1 (3A) | `54ee670c` | 🔴 build + tests | (1) Kotlin NESTS block comments — a `` `/movie/*` `` inside a KDoc swallowed the rest of `TmdbApi`'s companion ("Missing '}'" / "Unclosed comment"); (2) two test assertions indexed a pool instead of its cards. Both fixed; a trap scanner (nested comment openers, brace depth, unterminated strings) now runs over every touched file before a push |
 | #2 (3B) | `8d58c513` | 🔴 build + tests (further along: the test sources compiled, 28 ran / 3 failed) | (1) `:core:tracker-api` missing from the browse module's classpath (the trackers' `BaseTracker` supertype); (2) the missing `HomeFeedPlanner` import; (3) three wrong TEST expectations — the rail's round-robin order, the ranked tail, the packed-id decode applied to an AniList id. The engine was right each time |
 | #3 (3B) | `4ba78dc9` | 🟢 build + 28/28 tests | the release commit base (v1.1.122) |
-| #4 (3B-2) | `91f28158` | see the round record | the merged index |
-| #5 (3C) | see the round record | see the round record | the audit fixes |
+| #4 (3B-2) | `91f28158` | 🟢 build | the merged index (first try) |
+| #5 (3C) | see the round record | see the round record | the audit fixes (below) |
 
 ## 9. Open defaults (chosen, reversible)
 
