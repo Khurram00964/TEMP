@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 /**
  * ROUND 188 (the user's order - the v1.1.122 device report): the background
@@ -46,3 +47,26 @@ val ColorScheme.screenBackground: Color
     @Composable
     @ReadOnlyComposable
     get() = if (LocalBackgroundStyle.current == BackgroundStyle.NORMAL) background else Color.Transparent
+
+/**
+ * ROUND 191 - THE FIRST SCREEN'S BLOCK RECIPE, as theme tokens. Its three
+ * blocks are white at 6% with a 1dp white-at-10% hairline; under NORMAL a
+ * panel is the opaque scheme surface (the historical look), on a light
+ * background the wash is black at 5%.
+ */
+val ColorScheme.glassPanel: Color
+    @Composable
+    get() = when {
+        LocalBackgroundStyle.current == BackgroundStyle.NORMAL -> surface
+        background.luminance() < 0.5f -> Color.White.copy(alpha = 0.06f)
+        else -> Color.Black.copy(alpha = 0.05f)
+    }
+
+/** The hairline that goes with [glassPanel]. */
+val ColorScheme.glassBorder: Color
+    @Composable
+    get() = when {
+        LocalBackgroundStyle.current == BackgroundStyle.NORMAL -> outlineVariant
+        background.luminance() < 0.5f -> Color.White.copy(alpha = 0.10f)
+        else -> Color.Black.copy(alpha = 0.10f)
+    }

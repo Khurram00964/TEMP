@@ -104,6 +104,8 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import kotlin.math.abs
 import com.confused.anikuta.core.designsystem.theme.screenBackground
+import com.confused.anikuta.core.designsystem.theme.glassBorder
+import com.confused.anikuta.core.designsystem.theme.glassPanel
 
 /**
  * D-403 (round 28) → D-405 (round 29) → D-406 (round 30): the onboarding
@@ -458,10 +460,10 @@ private fun OnboardingTopBar(
         if (showBack) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.glassPanel,
                 border = BorderStroke(
                     width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    color = MaterialTheme.colorScheme.glassBorder,
                 ),
             ) {
                 Icon(
@@ -558,7 +560,7 @@ private fun OnboardingPrimaryCta(
                 // if-else against Modifier.background's two overloads.)
                 .background(
                     if (neutral) {
-                        SolidColor(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
+                        SolidColor(MaterialTheme.colorScheme.glassPanel)
                     } else {
                         Brush.linearGradient(listOf(accent, accentDark))
                     },
@@ -675,10 +677,11 @@ private fun OnboardingGlassPanel(modifier: Modifier = Modifier, content: @Compos
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+        // ROUND 191: the first screen's block recipe (a theme token).
+        color = MaterialTheme.colorScheme.glassPanel,
         border = BorderStroke(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f),
+            color = MaterialTheme.colorScheme.glassBorder,
         ),
     ) {
         content()

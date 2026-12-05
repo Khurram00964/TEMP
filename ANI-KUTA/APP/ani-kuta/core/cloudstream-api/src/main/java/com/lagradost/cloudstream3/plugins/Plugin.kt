@@ -44,4 +44,18 @@ abstract class Plugin : BasePlugin() {
      * This will add a button in the settings allowing you to add custom settings.
      */
     var openSettings: ((context: Context) -> Unit)? = null
+    /**
+     * ROUND 191 (the user's device report - "Load Failure: NoSuchFieldError: No
+     * field $stable of type I in class ...plugins.Plugin"): plugins are built
+     * against UPSTREAM CloudStream, whose Compose-built base classes carry the
+     * compiler's stability marker - a public static Int named `$stable` with
+     * the value 8 ("stable"). A plugin's loader reads it once, statically, on
+     * load, so a host without the field fails the plugin BEFORE its code runs.
+     * This clean-room class declares the same marker: interop fact only.
+     */
+    companion object {
+        /** The Compose stability marker as upstream declares it (8 = stable). */
+        const val `$stable`: Int = 8
+    }
+
 }

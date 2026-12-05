@@ -3646,7 +3646,7 @@ private fun AmbientNavBackground(currentKey: Any?) {
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose { content.spec = null }
     }
-    com.confused.anikuta.core.designsystem.theme.AmbientBackground(spec = spec, base = base)
+    com.confused.anikuta.core.designsystem.theme.AmbientBackground(spec = spec)
 }
 
 /**

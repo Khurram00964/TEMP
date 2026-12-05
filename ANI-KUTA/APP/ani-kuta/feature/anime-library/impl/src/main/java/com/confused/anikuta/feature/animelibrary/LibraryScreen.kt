@@ -146,6 +146,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.abs
 import com.confused.anikuta.core.designsystem.theme.screenBackground
 import com.confused.anikuta.core.designsystem.theme.headerScrim
+import com.confused.anikuta.core.designsystem.theme.fieldFill
 
 /**
  * Library screen — the user's personal anime collection.
@@ -1548,9 +1549,12 @@ private fun LibraryHeader(
     )
 
     Surface(
-        // ROUND 189: the header continues the ambient field.
-        color = MaterialTheme.colorScheme.headerScrim,
-        modifier = Modifier.fillMaxWidth(),
+        // ROUND 191: the library header paints the REAL field behind it (the
+        // flat sample was the visible "switch" between the top and the list).
+        color = Color.Transparent,
+        modifier = Modifier
+            .fillMaxWidth()
+            .fieldFill(),
     ) {
         Row(
             modifier = Modifier

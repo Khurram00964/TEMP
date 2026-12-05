@@ -526,7 +526,7 @@ fun HomeScreen(
                         // (Modifier.animateItem) plays at the home-list level:
                         // the released top row fades out, the rest glide up, the
                         // bottom gains the next episode. ──
-                        item(key = "airs_head") {
+                        if (airsTodayEnabled) item(key = "airs_head") {
                             HomeSectionHead(
                                 title = "Airs today",
                                 actionLabel = "Schedule",
@@ -1782,7 +1782,9 @@ private fun HomeAirsRow(
     // alpha rides the SAME 1200ms pulse as the node halo (the device report:
     // the next row was not highlighted properly). The halo keeps its glow.
     val pulsing = isNext && !item.released
-    val pulse = if (pulsing) nodePulseAlpha() else 0f
+    // ROUND 191 (the user's word): no pulsing glow on the time - the row's
+    // card (round 190) is the highlight; the pill takes a fixed wash.
+    val pulse = if (pulsing) 0.6f else 0f
     // ROUND 153 (the device round): the row outline is GONE — the user: the
     // highlight belongs ONLY to the release-time node (the pulsing halo stays).
     // THE RAIL CONTINUITY: the old segment drew INSIDE the 7dp-padded row (the
@@ -1856,14 +1858,6 @@ private fun HomeAirsRow(
                 // report: "the time was highlighted, but very subtly") and the
                 // pill's own background rides the pulse (a primary wash) so the
                 // next node is unmistakable.
-                if (pulsing) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 80.dp, height = 28.dp)
-                            .clip(PillShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f + 0.35f * pulse)),
-                    )
-                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),

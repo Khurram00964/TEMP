@@ -163,7 +163,18 @@ fun AnikutaTheme(
             )
         } else if (ambientGround && darkTheme) {
             // ROUND 190: the first screen's ground under an ambient style.
-            accentScheme.copy(background = AmbientGround)
+            // ROUND 191: and its BLOCKS - the card surfaces turn to the first
+            // screen's glass (a light wash at 4-10%), so every card, pill and
+            // bar in the app sits on the ground the way its three blocks do.
+            accentScheme.copy(background = AmbientGround).let { ground ->
+                val glass = { alpha: Float -> Color.White.copy(alpha = alpha) }
+                ground.copy(
+                    surfaceVariant = glass(0.05f),
+                    surfaceContainer = glass(0.06f),
+                    surfaceContainerHigh = glass(0.08f),
+                    surfaceContainerHighest = glass(0.10f),
+                )
+            }
         } else {
             accentScheme
         }

@@ -35,6 +35,8 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.layout.positionInWindow
 
 /**
  * ROUND 189 (the v1.1.124 device report - "it only looked good on the very
@@ -187,38 +189,9 @@ fun ColorScheme.fieldColorAt(fractionY: Float): Color {
 @Composable
 fun AmbientBackground(
     spec: AmbientSpec,
-    base: Color,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val reducedMotion = remember(context) {
-        runCatching {
-            Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f,
-            ) == 0f
-        }.getOrDefault(false)
-    }
-
-    // The clock - a draw-phase state read (see the KDoc).
-    var timeSec by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(reducedMotion) {
-        if (reducedMotion) return@LaunchedEffect
-        var lastFrame = -1L
-        while (true) {
-            androidx.compose.runtime.withFrameNanos { now ->
-                if (lastFrame >= 0L) {
-                    val dt = (now - lastFrame) / 1_000_000_000f
-                    timeSec += dt.coerceAtMost(0.064f)
-                }
-                lastFrame = now
-            }
-        }
-    }
-
-    val twoPi = 2f * Math.PI.toFloat()
-
+    val base = MaterialTheme.colorScheme.background
     Crossfade(
         targetState = spec,
         animationSpec = tween(Motion.DurationSharedFlight + 100, easing = androidx.compose.animation.core.FastOutSlowInEasing),
@@ -229,15 +202,13 @@ fun AmbientBackground(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    val breathe = 1f + 0.08f * sin(timeSec * 2f * Math.PI.toFloat() / 9f)
                     val w = size.width
                     val h = size.height
-                    // The welcome screen's slow drift - a breathe of place as well as strength.
-                    val ax = Offset(w * (current.ax + 0.04f * sin(timeSec * twoPi / 26f)), h * (current.ay + 0.03f * cos(timeSec * twoPi / 26f)))
+                    val ax = Offset(w * current.ax, h * current.ay)
                     val radiusA = w * current.radiusA
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(current.hueA.copy(alpha = current.alphaA * breathe), Color.Transparent),
+                            colors = listOf(current.hueA.copy(alpha = current.alphaA), Color.Transparent),
                             center = ax,
                             radius = radiusA,
                         ),
@@ -245,11 +216,11 @@ fun AmbientBackground(
                         center = ax,
                     )
                     if (current.alphaB > 0f) {
-                        val bx = Offset(w * (current.bx + 0.03f * sin(timeSec * twoPi / 19f)), h * (current.by + 0.03f * cos(timeSec * twoPi / 19f)))
+                        val bx = Offset(w * current.bx, h * current.by)
                         val radiusB = w * current.radiusB
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(current.hueB.copy(alpha = current.alphaB * breathe), Color.Transparent),
+                                colors = listOf(current.hueB.copy(alpha = current.alphaB), Color.Transparent),
                                 center = bx,
                                 radius = radiusB,
                             ),
@@ -260,6 +231,57 @@ fun AmbientBackground(
                 },
         )
     }
+}
+
+/**
+ * ROUND 191 (the v1.1.126 device report - "a distinct split between the upper
+ * half and the bottom half"): the field varies LEFT TO RIGHT, so a header
+ * painted in ONE sampled colour can never match it - a flat patch always
+ * shows its edge. A [FieldProbe] paints the REAL field at the node's own
+ * place on screen (the same analytic formula the painter draws), so a header
+ * or a scroll fade that wears it is seamless by construction.
+ *
+ * The field is STATIC now (it crossfades between screens instead of
+ * drifting) precisely so this stays exact. Null under NORMAL.
+ */
+internal class FieldProbe(
+    /** Attach to the node - it reports the node's top edge in window pixels. */
+    val position: Modifier,
+    /** A left-to-right brush of the field across the node at [midFraction] of ITS height. */
+    val brush: androidx.compose.ui.graphics.drawscope.DrawScope.(midFraction: Float) -> Brush,
+)
+
+@Composable
+internal fun rememberFieldProbe(): FieldProbe? {
+    if (LocalBackgroundStyle.current == BackgroundStyle.NORMAL) return null
+    val spec = LocalAmbientContent.current.spec ?: return null
+    val base = MaterialTheme.colorScheme.background
+    val window = LocalWindowInfo.current.containerSize
+    val top = remember { mutableStateOf(0f) }
+    val stops = 9
+    return remember(spec, base, window) {
+        FieldProbe(
+            position = androidx.compose.ui.layout.onGloballyPositioned { top.value = it.positionInWindow().y },
+            brush = { midFraction ->
+                val w = size.width.toFloat()
+                val y = top.value + size.height * midFraction
+                Brush.horizontalGradient(
+                    colors = (0 until stops).map { i ->
+                        spec.colorAt(base, window.width.toFloat(), window.height.toFloat(), w * i / (stops - 1), y)
+                    },
+                )
+            },
+        )
+    }
+}
+
+/** Paints the real field behind this node (a header bar). A no-op under NORMAL. */
+@Composable
+fun Modifier.fieldFill(): Modifier {
+    val probe = rememberFieldProbe() ?: return this
+    return this
+        .then(probe.position)
+        .drawBehind { drawRect(with(probe) { brush(0.5f) }) }
 }
 
 /**

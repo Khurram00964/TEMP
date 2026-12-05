@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.confused.anikuta.core.designsystem.theme.rememberFieldProbe
 
 /**
  * A reusable scroll-driven gradient scrim overlay.
@@ -41,6 +42,11 @@ fun ScrollBlurOverlay(
     enabled: Boolean = true,
 ) {
     if (!enabled) return
+
+    // ROUND 191: under a colored background the scrim is the FIELD ITSELF
+    // (painted at this overlay's own place), faded out toward its bottom
+    // edge - seamless with the field behind it, whatever the glow is doing.
+    val fieldProbe = rememberFieldProbe()
 
     val density = LocalDensity.current
     val fadeDistancePx = with(density) { 24.dp.toPx() }
@@ -72,10 +78,23 @@ fun ScrollBlurOverlay(
                 val raw = scrollOffset()
                 val t = (raw / fadeDistancePx).coerceIn(0f, 1f)
                 val smoothed = t * t * (3 - 2 * t)
+                compositStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                 this.alpha = smoothed
                 this.translationY = overlapPx
             }
+            .then(fieldProbe?.position ?: Modifier)
             .drawBehind {
+                if (fieldProbe != null) {
+                    drawRect(with(fieldProbe) { brush(0.35f) })
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color.Black, Color.Transparent),
+                            startY = 0f,
+                            endY = size.height,
+                        ),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                    )
+                } else {
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = gradientColors,
@@ -83,6 +102,7 @@ fun ScrollBlurOverlay(
                         endY = size.height,
                     ),
                 )
+                }
             },
     )
 }
