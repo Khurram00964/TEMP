@@ -172,11 +172,11 @@ fun MoreListRow(
         // (the first screen's block recipe, verified against the blur library).
         color = Color.Transparent,
         shape = MoreRowShape,
-        modifier = Modifier.glass(
-            shape = MoreRowShape,
-            fallback = MaterialTheme.colorScheme.glassRow,
-        ),
         modifier = modifier
+            .glass(
+                shape = MoreRowShape,
+                fallback = MaterialTheme.colorScheme.glassRow,
+            )
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
