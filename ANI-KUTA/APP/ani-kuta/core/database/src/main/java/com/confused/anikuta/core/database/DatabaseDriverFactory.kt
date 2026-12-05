@@ -107,26 +107,35 @@ class DatabaseDriverFactory(private val context: Context) {
                  * before any frame (the same failure CLASS as the v1.1.113-116
                  * boot loop, different cause).
                  *
-                 * The guard does NOT throw: the schema is additive (a newer DB
-                 * is a superset, extra columns are harmless to named-column
-                 * queries), and [migrateSchemaIfNeeded] adds any column this
-                 * build expects but a legacy DB lacks. user_version is left as
-                 * it is - the guard re-runs cheaply on each open.
+                 * ROUND 201 CORRECTION: the professional database is NOT a
+                 * superset - its watch_progress lacks season_number AND
+                 * episode_number (both proven by the device logcats). The guard
+                 * therefore RECONCILES the shape: [migrateSchemaIfNeeded] adds
+                 * every missing column our queries need, and all of its
+                 * statements are non-fatal. user_version is left as it is - a
+                 * foreign shape keeps taking this path on every open.
                  */
                 override fun onDowngrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
                     android.util.Log.w(
                         "Anikuta:Core:Database",
-                        "database downgrade observed ($oldVersion -> $newVersion) - " +
-                            "a professional-line database opened by this build; " +
-                            "running the additive columns, not throwing.",
+                        "database downgrade observed ($oldVersion -> $newVersion): a " +
+                            "professional-line database opened by this build - reconciling the " +
+                            "shape ourselves (SQLDelight's chain must never replay).",
                     )
+                    // ROUND 201: DO NOT call super. Its generated migrate gates the
+                    // .sqm chain by the TARGET version, so a high oldVersion replays
+                    // the whole history - 4.sqm's "ADD COLUMN season_number" then
+                    // throws "duplicate column" inside the upgrade (the v1.1.9 test
+                    // crash). Only the additive, column-guarded probes run here; the
+                    // user_version is left as it is, so this stays the path on every
+                    // open until the next DB rebuild.
                     migrateSchemaIfNeeded(db)
                 }
 
                 private fun migrateV5ShapeIfNeeded(db: SupportSQLiteDatabase, oldVersion: Int) {
                     if (oldVersion != 5) return
                     if (hasColumn(db, "watch_progress", "season_number")) return
-                    db.execSQL("ALTER TABLE watch_progress ADD COLUMN season_number INTEGER NOT NULL DEFAULT 1")
+                    safeExec(db, "ALTER TABLE watch_progress ADD COLUMN season_number INTEGER NOT NULL DEFAULT 1")
                 }
 
                 /**
@@ -167,19 +176,19 @@ class DatabaseDriverFactory(private val context: Context) {
                     // table on every install, so the hasColumn-guarded ALTERs are
                     // safe this early.)
                     if (!hasColumn(db, "watch_progress", "main_id")) {
-                        db.execSQL("ALTER TABLE watch_progress ADD COLUMN main_id TEXT")
+                        safeExec(db, "ALTER TABLE watch_progress ADD COLUMN main_id TEXT")
                     }
                     if (!hasColumn(db, "watch_progress", "watch_count")) {
-                        db.execSQL("ALTER TABLE watch_progress ADD COLUMN watch_count INTEGER NOT NULL DEFAULT 0")
+                        safeExec(db, "ALTER TABLE watch_progress ADD COLUMN watch_count INTEGER NOT NULL DEFAULT 0")
                     }
                     if (!hasColumn(db, "watch_progress", "first_watched_at")) {
-                        db.execSQL("ALTER TABLE watch_progress ADD COLUMN first_watched_at INTEGER")
+                        safeExec(db, "ALTER TABLE watch_progress ADD COLUMN first_watched_at INTEGER")
                     }
                     if (!hasColumn(db, "watch_progress", "auto_mark_suppressed")) {
-                        db.execSQL("ALTER TABLE watch_progress ADD COLUMN auto_mark_suppressed INTEGER NOT NULL DEFAULT 0")
+                        safeExec(db, "ALTER TABLE watch_progress ADD COLUMN auto_mark_suppressed INTEGER NOT NULL DEFAULT 0")
                     }
                     if (!hasColumn(db, "watch_progress", "user_marked_watched")) {
-                        db.execSQL("ALTER TABLE watch_progress ADD COLUMN user_marked_watched INTEGER NOT NULL DEFAULT 0")
+                        safeExec(db, "ALTER TABLE watch_progress ADD COLUMN user_marked_watched INTEGER NOT NULL DEFAULT 0")
                     }
                     // Index for the new main_id column (idempotent — CREATE INDEX IF NOT EXISTS).
                     safeExec(db, "CREATE INDEX IF NOT EXISTS idx_watch_progress_main_id ON watch_progress(main_id)")
@@ -266,25 +275,25 @@ class DatabaseDriverFactory(private val context: Context) {
                     // columns were added in the .sq file but no ALTER TABLE migration
                     // existed — causing INSERT crashes on old installs.
                     if (!hasColumn(db, "downloaded_episode", "source_id")) {
-                        db.execSQL("ALTER TABLE downloaded_episode ADD COLUMN source_id INTEGER")
+                        safeExec(db, "ALTER TABLE downloaded_episode ADD COLUMN source_id INTEGER")
                     }
                     if (!hasColumn(db, "downloaded_episode", "video_server")) {
-                        db.execSQL("ALTER TABLE downloaded_episode ADD COLUMN video_server TEXT")
+                        safeExec(db, "ALTER TABLE downloaded_episode ADD COLUMN video_server TEXT")
                     }
                     if (!hasColumn(db, "downloaded_episode", "video_audio")) {
-                        db.execSQL("ALTER TABLE downloaded_episode ADD COLUMN video_audio TEXT")
+                        safeExec(db, "ALTER TABLE downloaded_episode ADD COLUMN video_audio TEXT")
                     }
 
                     // D-242: Add episode_description column to download_queue (for
                     // existing debug installs — fresh installs get it from onCreate).
                     if (!hasColumn(db, "download_queue", "episode_description")) {
-                        db.execSQL("ALTER TABLE download_queue ADD COLUMN episode_description TEXT")
+                        safeExec(db, "ALTER TABLE download_queue ADD COLUMN episode_description TEXT")
                     }
 
                     // ── data_cache_episode: check for episode_url (D.FIX migration) ──
                     if (!hasColumn(db, "data_cache_episode", "episode_url")) {
                         // Add the episode_url column to the existing table.
-                        db.execSQL("ALTER TABLE data_cache_episode ADD COLUMN episode_url TEXT")
+                        safeExec(db, "ALTER TABLE data_cache_episode ADD COLUMN episode_url TEXT")
                     }
 
                     // ── Phase DB-OPT (audio-variants fix): source_name + scanlator columns ──
@@ -292,10 +301,10 @@ class DatabaseDriverFactory(private val context: Context) {
                     // the AniList-enriched cache write, so audio pills (SUB/DUB/HSUB) show on
                     // cache-first load (not just after a manual refresh).
                     if (!hasColumn(db, "data_cache_episode", "source_name")) {
-                        db.execSQL("ALTER TABLE data_cache_episode ADD COLUMN source_name TEXT")
+                        safeExec(db, "ALTER TABLE data_cache_episode ADD COLUMN source_name TEXT")
                     }
                     if (!hasColumn(db, "data_cache_episode", "scanlator")) {
-                        db.execSQL("ALTER TABLE data_cache_episode ADD COLUMN scanlator TEXT")
+                        safeExec(db, "ALTER TABLE data_cache_episode ADD COLUMN scanlator TEXT")
                     }
 
                     // ── D-190 (episode metadata engine): 8 new columns for AniZip/Jikan/Kitsu ──
@@ -303,38 +312,38 @@ class DatabaseDriverFactory(private val context: Context) {
                     // Jikan is the only source with filler info; if Jikan fails, the field
                     // stays null (UI shows no badge) rather than incorrectly showing "non-filler".
                     if (!hasColumn(db, "data_cache_episode", "is_filler")) {
-                        db.execSQL("ALTER TABLE data_cache_episode ADD COLUMN is_filler INTEGER")
+                        safeExec(db, "ALTER TABLE data_cache_episode ADD COLUMN is_filler INTEGER")
                     }
                     if (!hasColumn(db, "data_cache_episode", "is_recap")) {
-                        db.execSQL("ALTER TABLE data_cache_episode ADD COLUMN is_recap INTEGER")
+                        safeExec(db, "ALTER TABLE data_cache_episode ADD COLUMN is_recap INTEGER")
                     }
                     if (!hasColumn(db, "data_cache_episode", "title_japanese")) {
-                        db.execSQL("ALTER TABLE data_cache_episode ADD COLUMN title_japanese TEXT")
+                        safeExec(db, "ALTER TABLE data_cache_episode ADD COLUMN title_japanese TEXT")
                     }
                     if (!hasColumn(db, "data_cache_episode", "title_romaji")) {
-                        db.execSQL("ALTER TABLE data_cache_episode ADD COLUMN title_romaji TEXT")
+                        safeExec(db, "ALTER TABLE data_cache_episode ADD COLUMN title_romaji TEXT")
                     }
                     if (!hasColumn(db, "data_cache_episode", "runtime")) {
-                        db.execSQL("ALTER TABLE data_cache_episode ADD COLUMN runtime INTEGER")
+                        safeExec(db, "ALTER TABLE data_cache_episode ADD COLUMN runtime INTEGER")
                     }
                     if (!hasColumn(db, "data_cache_episode", "season_number")) {
-                        db.execSQL("ALTER TABLE data_cache_episode ADD COLUMN season_number INTEGER")
+                        safeExec(db, "ALTER TABLE data_cache_episode ADD COLUMN season_number INTEGER")
                     }
                     if (!hasColumn(db, "data_cache_episode", "episode_number_in_season")) {
-                        db.execSQL("ALTER TABLE data_cache_episode ADD COLUMN episode_number_in_season INTEGER")
+                        safeExec(db, "ALTER TABLE data_cache_episode ADD COLUMN episode_number_in_season INTEGER")
                     }
                     if (!hasColumn(db, "data_cache_episode", "score")) {
-                        db.execSQL("ALTER TABLE data_cache_episode ADD COLUMN score REAL")
+                        safeExec(db, "ALTER TABLE data_cache_episode ADD COLUMN score REAL")
                     }
 
                     // ── D-192 Phase 3: episode_update batch_type + episode_count ──
                     // Supports "initial batch" update rows (one row for first-link episodes 1-N)
                     // vs "new" individual episode update rows (one per new episode on refresh).
                     if (!hasColumn(db, "episode_update", "batch_type")) {
-                        db.execSQL("ALTER TABLE episode_update ADD COLUMN batch_type TEXT NOT NULL DEFAULT 'new'")
+                        safeExec(db, "ALTER TABLE episode_update ADD COLUMN batch_type TEXT NOT NULL DEFAULT 'new'")
                     }
                     if (!hasColumn(db, "episode_update", "episode_count")) {
-                        db.execSQL("ALTER TABLE episode_update ADD COLUMN episode_count INTEGER")
+                        safeExec(db, "ALTER TABLE episode_update ADD COLUMN episode_count INTEGER")
                     }
 
                     // ── Phase DB-OPT: drop redundant indexes (idempotent — IF EXISTS) ──
@@ -354,7 +363,13 @@ class DatabaseDriverFactory(private val context: Context) {
                     // Ensure the column first, with the same honest default the v5
                     // cohort uses (its episode_number values are flattened, so season 1).
                     if (!hasColumn(db, "watch_progress", "season_number")) {
-                        db.execSQL("ALTER TABLE watch_progress ADD COLUMN season_number INTEGER NOT NULL DEFAULT 1")
+                        safeExec(db, "ALTER TABLE watch_progress ADD COLUMN season_number INTEGER NOT NULL DEFAULT 1")
+                    }
+                    // ROUND 201 (the second device log): the professional watch_progress
+                    // lacks episode_number TOO - the index error named it once
+                    // season_number existed. Same honest default as 4.sqm.
+                    if (!hasColumn(db, "watch_progress", "episode_number")) {
+                        safeExec(db, "ALTER TABLE watch_progress ADD COLUMN episode_number INTEGER NOT NULL DEFAULT 0")
                     }
                     // ── Phase DB-OPT: create new indexes (idempotent — IF NOT EXISTS) ──
                     // These add missing indexes for common query patterns.
@@ -428,7 +443,7 @@ class DatabaseDriverFactory(private val context: Context) {
                     // it from the .sq CREATE TABLE. Idempotent — hasColumn guards the ALTER.
                     if (hasColumn(db, "anime_update_state", "main_id") &&
                         !hasColumn(db, "anime_update_state", "learned_offset_ms")) {
-                        db.execSQL("ALTER TABLE anime_update_state ADD COLUMN learned_offset_ms INTEGER")
+                        safeExec(db, "ALTER TABLE anime_update_state ADD COLUMN learned_offset_ms INTEGER")
                     }
 
                     // ── Phase UP: create new tables if they don't exist (episode_update, anime_update_state) ──
@@ -458,7 +473,7 @@ class DatabaseDriverFactory(private val context: Context) {
                     // Added for adaptive color extraction (Palette API). Existing DBs
                     // from v0.2.16 and earlier don't have this column — add it here.
                     if (!hasColumn(db, "content_details", "cover_accent_argb")) {
-                        db.execSQL("ALTER TABLE content_details ADD COLUMN cover_accent_argb INTEGER")
+                        safeExec(db, "ALTER TABLE content_details ADD COLUMN cover_accent_argb INTEGER")
                     }
 
                     // ── Video caching: create playback_cache_entry table if it doesn't exist ──
@@ -484,16 +499,16 @@ class DatabaseDriverFactory(private val context: Context) {
                     // New installs get these via CREATE TABLE; existing installs (which
                     // already have playback_cache_entry) need ALTERs (D-223 pattern).
                     if (!hasColumn(db, "playback_cache_entry", "segment_total")) {
-                        db.execSQL("ALTER TABLE playback_cache_entry ADD COLUMN segment_total INTEGER NOT NULL DEFAULT 0")
+                        safeExec(db, "ALTER TABLE playback_cache_entry ADD COLUMN segment_total INTEGER NOT NULL DEFAULT 0")
                     }
                     if (!hasColumn(db, "playback_cache_entry", "segments_cached")) {
-                        db.execSQL("ALTER TABLE playback_cache_entry ADD COLUMN segments_cached INTEGER NOT NULL DEFAULT 0")
+                        safeExec(db, "ALTER TABLE playback_cache_entry ADD COLUMN segments_cached INTEGER NOT NULL DEFAULT 0")
                     }
                     if (!hasColumn(db, "playback_cache_entry", "subtitle_tracks")) {
-                        db.execSQL("ALTER TABLE playback_cache_entry ADD COLUMN subtitle_tracks TEXT NOT NULL DEFAULT ''")
+                        safeExec(db, "ALTER TABLE playback_cache_entry ADD COLUMN subtitle_tracks TEXT NOT NULL DEFAULT ''")
                     }
                     if (!hasColumn(db, "playback_cache_entry", "audio_tracks")) {
-                        db.execSQL("ALTER TABLE playback_cache_entry ADD COLUMN audio_tracks TEXT NOT NULL DEFAULT ''")
+                        safeExec(db, "ALTER TABLE playback_cache_entry ADD COLUMN audio_tracks TEXT NOT NULL DEFAULT ''")
                     }
                 }
 
