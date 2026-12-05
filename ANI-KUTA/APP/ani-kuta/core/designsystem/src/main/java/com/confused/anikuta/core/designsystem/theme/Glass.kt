@@ -33,11 +33,23 @@ import dev.chrisbanes.haze.hazeSource
  * Under NORMAL a glass surface is its historical opaque fill (nothing changes
  * for a user who never turns the background on).
  */
-val LocalHazeState = staticCompositionLocalOf { HazeState() }
+/**
+ * ROUND 193: the app's glass source. The haze TYPES stay inside this module
+ * (the design system's dependencies are `implementation`), so the app only
+ * ever carries this opaque wrapper - it cannot leak a library type into the
+ * app's classpath.
+ */
+class GlassSource internal constructor(internal val state: HazeState)
+
+val LocalGlassSource = staticCompositionLocalOf { GlassSource(HazeState()) }
+
+/** Creates the ONE state the app provides (MainActivity). */
+@Composable
+fun rememberGlassSource(): GlassSource = androidx.compose.runtime.remember { GlassSource(rememberHazeState()) }
 
 /** Attach to the app's content root - everything a glass surface may show through. */
 @Composable
-fun Modifier.hazeSourceRoot(): Modifier = hazeSource(LocalHazeState.current)
+fun Modifier.glassSource(): Modifier = hazeSource(LocalGlassSource.current.state)
 
 /**
  * A glass surface: the backdrop, blurred and tinted.
@@ -64,7 +76,7 @@ fun Modifier.glass(
     }
     val tint = fallback.copy(alpha = tintAlpha)
     var m = this.hazeEffect(
-        state = LocalHazeState.current,
+        state = LocalGlassSource.current.state,
         style = HazeStyle(
             backgroundColor = tint,
             tints = listOf(HazeTint(MaterialTheme.colorScheme.glassBorder.copy(alpha = 0.35f))),
