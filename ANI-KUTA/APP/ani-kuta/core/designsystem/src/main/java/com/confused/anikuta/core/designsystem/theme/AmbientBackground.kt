@@ -260,12 +260,13 @@ internal fun rememberFieldProbe(): FieldProbe? {
     val window = LocalWindowInfo.current.containerSize
     val top = remember { mutableStateOf(0f) }
     val stops = 9
+    val content = LocalAmbientContent.current
     return remember(spec, base, window) {
         FieldProbe(
             position = Modifier.onGloballyPositioned { top.value = it.positionInWindow().y },
             brush = { midFraction ->
                 val w = size.width.toFloat()
-                val y = top.value + size.height * midFraction
+                val y = top.value - content.originY + size.height * midFraction
                 Brush.horizontalGradient(
                     colors = (0 until stops).map { i ->
                         spec.colorAt(base, window.width.toFloat(), window.height.toFloat(), w * i / (stops - 1), y)
@@ -300,6 +301,14 @@ class AmbientContentState {
 
     /** ROUND 190: the field behind the current screen - the header colour reads it. */
     var spec by mutableStateOf<AmbientSpec?>(null)
+
+    /**
+     * ROUND 192: the field painter's own top edge in window pixels. A node's
+     * window position is measured from the WINDOW, the field is drawn from the
+     * root - where the two differ (insets) every header sampled the wrong row
+     * (the library's top read as a different colour than the list below it).
+     */
+    var originY by mutableStateOf(0f)
     private var owner: Any? = null
 
     /** Returns the ownership token of this value. */

@@ -31,6 +31,13 @@ enum class BackgroundStyle { NORMAL, AMBIENT, CONTENT }
  */
 val AmbientGround = Color(0xFF120B0D)
 
+/**
+ * ROUND 192 (the user's report: "in light mode... we should go with some
+ * off-white colors so that it looks good"): the LIGHT equivalent of the
+ * welcome screen's ground - a warm off-white, never pure white.
+ */
+val LightAmbientGround = Color(0xFFF4F1EB)
+
 /** The active style; provided around the whole app (MainActivity). */
 val LocalBackgroundStyle = staticCompositionLocalOf { BackgroundStyle.NORMAL }
 
@@ -49,17 +56,22 @@ val ColorScheme.screenBackground: Color
     get() = if (LocalBackgroundStyle.current == BackgroundStyle.NORMAL) background else Color.Transparent
 
 /**
- * ROUND 191 - THE FIRST SCREEN'S BLOCK RECIPE, as theme tokens. Its three
- * blocks are white at 6% with a 1dp white-at-10% hairline; under NORMAL a
- * panel is the opaque scheme surface (the historical look), on a light
- * background the wash is black at 5%.
+ * ROUND 191/192 - THE FIRST SCREEN'S BLOCK RECIPE, as theme tokens.
+ *
+ * Round 191 painted a flat WHITE wash and the device report called it out
+ * ("way too whiter", "grayish whitish", the More rows read as grey slabs) -
+ * a translucent panel with no blur-behind shows the content through it
+ * SHARPLY, and a white wash over a near-black ground is grey paint. The
+ * recipe now wears the theme's own glass container (a ground-tinted dark
+ * panel, see AnikutaTheme), which hides what is behind it and reads as the
+ * first screen's block. Under NORMAL a panel is the opaque scheme surface.
  */
 val ColorScheme.glassPanel: Color
     @Composable
-    get() = when {
-        LocalBackgroundStyle.current == BackgroundStyle.NORMAL -> surface
-        background.luminance() < 0.5f -> Color.White.copy(alpha = 0.06f)
-        else -> Color.Black.copy(alpha = 0.05f)
+    get() = if (LocalBackgroundStyle.current == BackgroundStyle.NORMAL) {
+        surface
+    } else {
+        surfaceContainerHigh
     }
 
 /** The hairline that goes with [glassPanel]. */
@@ -67,6 +79,19 @@ val ColorScheme.glassBorder: Color
     @Composable
     get() = when {
         LocalBackgroundStyle.current == BackgroundStyle.NORMAL -> outlineVariant
-        background.luminance() < 0.5f -> Color.White.copy(alpha = 0.10f)
-        else -> Color.Black.copy(alpha = 0.10f)
+        background.luminance() < 0.5f -> Color.White.copy(alpha = 0.09f)
+        else -> Color.Black.copy(alpha = 0.08f)
+    }
+
+/**
+ * ROUND 192: a ROW's fill. The More rows sweep a 40% surfaceVariant wash in
+ * Normal - under a colored background that alpha would show the content
+ * behind the row, so the row wears the glass container OPAQUE instead.
+ */
+val ColorScheme.glassRow: Color
+    @Composable
+    get() = if (LocalBackgroundStyle.current == BackgroundStyle.NORMAL) {
+        surfaceVariant.copy(alpha = 0.4f)
+    } else {
+        surfaceVariant
     }

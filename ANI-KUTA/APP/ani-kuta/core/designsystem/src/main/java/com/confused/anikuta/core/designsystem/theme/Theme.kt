@@ -162,19 +162,30 @@ fun AnikutaTheme(
                 surfaceContainerHighest = Color(0xFF1A1A1A),
             )
         } else if (ambientGround && darkTheme) {
-            // ROUND 190: the first screen's ground under an ambient style.
-            // ROUND 191: and its BLOCKS - the card surfaces turn to the first
-            // screen's glass (a light wash at 4-10%), so every card, pill and
-            // bar in the app sits on the ground the way its three blocks do.
-            accentScheme.copy(background = AmbientGround).let { ground ->
-                val glass = { alpha: Float -> Color.White.copy(alpha = alpha) }
-                ground.copy(
-                    surfaceVariant = glass(0.05f),
-                    surfaceContainer = glass(0.06f),
-                    surfaceContainerHigh = glass(0.08f),
-                    surfaceContainerHighest = glass(0.10f),
-                )
-            }
+            // ROUND 190/192: the first screen's ground, and ITS BLOCKS - the
+            // card surfaces are the ground tinted slightly lighter (a dark
+            // glass panel), not a flat white wash (round 191's grey slabs).
+            val over = { a2: Float -> Color.White.copy(alpha = a2).compositeOver(AmbientGround) }
+            accentScheme.copy(background = AmbientGround).copy(
+                surfaceVariant = over(0.07f),
+                surfaceContainer = over(0.05f),
+                surfaceContainerLow = over(0.04f),
+                surfaceContainerLowest = over(0.03f),
+                surfaceContainerHigh = over(0.09f),
+                surfaceContainerHighest = over(0.12f),
+            )
+        } else if (ambientGround) {
+            // ROUND 192: light mode's off-white ground (never pure white) with
+            // the same glass recipe, darkened instead of lightened.
+            val over = { a2: Float -> Color.Black.copy(alpha = a2).compositeOver(LightAmbientGround) }
+            accentScheme.copy(background = LightAmbientGround).copy(
+                surfaceVariant = over(0.05f),
+                surfaceContainer = over(0.04f),
+                surfaceContainerLow = over(0.03f),
+                surfaceContainerLowest = over(0.02f),
+                surfaceContainerHigh = over(0.06f),
+                surfaceContainerHighest = over(0.08f),
+            )
         } else {
             accentScheme
         }

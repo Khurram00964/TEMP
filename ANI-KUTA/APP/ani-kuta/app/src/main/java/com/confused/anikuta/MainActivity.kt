@@ -159,6 +159,8 @@ import kotlinx.serialization.Serializable
 import com.confused.anikuta.core.preferences.AppPreferences
 import com.lagradost.cloudstream3.CommonActivity
 import org.koin.compose.koinInject
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 
 /**
  * CloudStream V2 (Task 51): MainActivity extends AppCompatActivity (was
@@ -3646,7 +3648,10 @@ private fun AmbientNavBackground(currentKey: Any?) {
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose { content.spec = null }
     }
-    com.confused.anikuta.core.designsystem.theme.AmbientBackground(spec = spec)
+    com.confused.anikuta.core.designsystem.theme.AmbientBackground(
+        spec = spec,
+        modifier = Modifier.onGloballyPositioned { content.originY = it.positionInWindow().y },
+    )
 }
 
 /**

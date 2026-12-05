@@ -42,6 +42,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import com.confused.anikuta.core.designsystem.theme.glassRow
 
 /**
  * A "More" screen list row — leading icon, title + subtitle, trailing chevron.
@@ -165,7 +166,8 @@ fun MoreListRow(
     }
 
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+        // ROUND 192: opaque glass under a colored background (see glassRow).
+        color = MaterialTheme.colorScheme.glassRow,
         shape = RoundedCornerShape(12.dp),
         modifier = modifier
             .fillMaxWidth()
