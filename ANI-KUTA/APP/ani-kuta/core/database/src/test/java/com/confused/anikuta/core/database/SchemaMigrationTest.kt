@@ -1181,11 +1181,11 @@ class SchemaMigrationTest {
 
     @Test
     fun `migration 8 to 9 creates the manga tables and keeps existing data`() {
+        // createV4Shape() already seeds the v4-era watch row (position 600).
         createV4Shape()
-        // A pre-existing v8-era row the migration must not disturb.
         driver.execute(
             null,
-            "INSERT INTO watch_progress(episode_key, position, duration, last_watched_at, main_id) VALUES ('main-1|00001', 42, 1400, 1000, 'main-1')",
+            "CREATE TABLE IF NOT EXISTS system (id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, display_name TEXT, package_name TEXT)",
             0,
         )
 
@@ -1222,7 +1222,7 @@ class SchemaMigrationTest {
             0,
             null,
         )
-        assertEquals("existing watch data survives the 8->9 chain", 42L, pos)
+        assertEquals("existing watch data survives the 8->9 chain", 600L, pos)
 
         // The generated manga queries are usable end-to-end on the migrated DB.
         val database = AnikutaDatabase(driver)
@@ -1249,6 +1249,14 @@ class SchemaMigrationTest {
     @Test
     fun `migration 8 to 9 survives pre-created manga tables from the probe onCreate`() {
         createV4Shape()
+        // The v4 fixture predates the `system` table - 8.sqm seeds the mihon
+        // row into it, so the fixture provides the (empty) table a real v8
+        // database carries.
+        driver.execute(
+            null,
+            "CREATE TABLE IF NOT EXISTS system (id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, display_name TEXT, package_name TEXT)",
+            0,
+        )
         // The pre-flight cohort: the probe onCreate ran the FULL .sq schema
         // BEFORE the chain — the manga tables already exist (empty) when
         // 8.sqm runs. migrate must not abort (IF NOT EXISTS doctrine).
