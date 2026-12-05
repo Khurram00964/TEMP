@@ -544,8 +544,18 @@ object AndroidConfig {
     // duplicate; the DB row is repaired if it was missing the file).
     // Also: SubtitleEngine.guessExtension gained .ttml (MPV detects external
     // sub formats by extension).
-    const val versionCode = 10228
-    const val versionName = "1.1.128"
+    const val versionCode = 10229
+    const val versionName = "1.1.129"
+    // ROUND 193 (v1.1.129): THE v1.1.128 DEVICE REPORT - THE REAL BLUR.
+    // - haze 1.6.10 (verified on Maven Central, its API read out of the
+    //   published artifact before it was taken) is the backdrop blur.
+    // - Modifier.glass(shape, fallback, blurRadius): the backdrop blurred and
+    //   tinted + the first screen's 1dp hairline; under Normal it is the exact
+    //   historical fill. The design system OWNS the library's types
+    //   (GlassSource) - the app module never sees them.
+    // - Real glass on: the More rows, the wizard's panels (its blocks, the
+    //   permission rows, the Later / AMOLED / background rows) and the bottom
+    //   navigation bar.
     // ROUND 192 (v1.1.128): THE v1.1.127 DEVICE REPORT (the glass, the light
     // mode, the header positions).
     // - The theme: under a colored background the card surfaces are the
