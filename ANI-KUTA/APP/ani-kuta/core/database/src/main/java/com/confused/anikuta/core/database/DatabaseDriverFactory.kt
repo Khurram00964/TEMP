@@ -531,11 +531,44 @@ class DatabaseDriverFactory(private val context: Context) {
                     if (!hasColumn(db, "playback_cache_entry", "audio_tracks")) {
                         safeExec(db, "ALTER TABLE playback_cache_entry ADD COLUMN audio_tracks TEXT NOT NULL DEFAULT ''")
                     }
+
+                    // ── ROUND 209 (Part A): the manga tables (schema v9) ──
+                    // 8.sqm owns these on the <=8 chain - the SAME law as the
+                    // season gate above: on an upgrade (oldVersion <= 8) the
+                    // probe must NOT create them, or 8.sqm's CREATE throws
+                    // inside onUpgrade (IF NOT EXISTS makes it safe either
+                    // way, but the probe creating them pre-chain would also
+                    // run onCreate's full schema - wasteful at best). Ensured
+                    // only when no chain will (oldVersion > 8: onDowngrade /
+                    // onOpen pass Int.MAX_VALUE) - a foreign/higher shape or
+                    // a same-version open gets the tables via onCreate.
+                    if (oldVersion > 8) {
+                        if (!hasTable(db, "data_cache_chapter") ||
+                            !hasTable(db, "read_progress") ||
+                            !hasTable(db, "read_session") ||
+                            !hasTable(db, "manga_download_queue")
+                        ) {
+                            onCreate(db)
+                        }
+                    }
                 }
 
                 /**
                  * Returns true if [tableName] has a column named [columnName].
                  */
+                /**
+                 * ROUND 209 (Part A): true when [tableName] exists at all.
+                 * hasColumn returns false for a missing table too, which is
+                 * ambiguous for "create the table" gates - this distinguishes.
+                 */
+                private fun hasTable(db: SupportSQLiteDatabase, tableName: String): Boolean {
+                    val cursor = db.query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?", arrayOf(tableName))
+                    return cursor.use { c ->
+                        if (!c.moveToFirst()) return false
+                        c.getInt(0) > 0
+                    }
+                }
+
                 private fun hasColumn(
                     db: SupportSQLiteDatabase,
                     tableName: String,

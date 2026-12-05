@@ -1162,4 +1162,119 @@ class SchemaMigrationTest {
             main2.size,
         )
     }
+    // ── ROUND 209 (Part A): migration 8 → 9 — the manga tables ─────────────
+
+    private fun tableExists(name: String): Boolean {
+        var found = false
+        driver.executeQuery(
+            null,
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='$name'",
+            { cursor ->
+                if (cursor.next().value) found = cursor.getLong(0)!! > 0
+                app.cash.sqldelight.db.QueryResult.Value(Unit)
+            },
+            0,
+            null,
+        )
+        return found
+    }
+
+    @Test
+    fun `migration 8 to 9 creates the manga tables and keeps existing data`() {
+        createV4Shape()
+        // A pre-existing v8-era row the migration must not disturb.
+        driver.execute(
+            null,
+            "INSERT INTO watch_progress(episode_key, position, duration, last_watched_at, main_id) VALUES ('main-1|00001', 42, 1400, 1000, 'main-1')",
+            0,
+        )
+
+        AnikutaDatabase.Schema.migrate(driver, 8, 9)
+
+        assertTrue("data_cache_chapter created", tableExists("data_cache_chapter"))
+        assertTrue("read_progress created", tableExists("read_progress"))
+        assertTrue("read_session created", tableExists("read_session"))
+        assertTrue("manga_download_queue created", tableExists("manga_download_queue"))
+
+        // The mihon system seed landed.
+        var systemRows = 0
+        driver.executeQuery(
+            null,
+            "SELECT COUNT(*) FROM system WHERE name = 'mihon'",
+            { cursor ->
+                if (cursor.next().value) systemRows = cursor.getLong(0)!!.toInt()
+                app.cash.sqldelight.db.QueryResult.Value(Unit)
+            },
+            0,
+            null,
+        )
+        assertEquals("the mihon system seed lands", 1, systemRows)
+
+        // The pre-existing data survived untouched.
+        var pos = -1L
+        driver.executeQuery(
+            null,
+            "SELECT position FROM watch_progress WHERE episode_key = 'main-1|00001'",
+            { cursor ->
+                if (cursor.next().value) pos = cursor.getLong(0)!!
+                app.cash.sqldelight.db.QueryResult.Value(Unit)
+            },
+            0,
+            null,
+        )
+        assertEquals("existing watch data survives the 8->9 chain", 42L, pos)
+
+        // The generated manga queries are usable end-to-end on the migrated DB.
+        val database = AnikutaDatabase(driver)
+        database.mangaQueries.upsertReadProgress(
+            chapter_key = "main-1|00012",
+            main_id = "main-1",
+            chapter_number = 12.0,
+            last_page = 3,
+            page_count = 40,
+            completed = 0,
+            completed_at = null,
+            last_read_at = 5000,
+            read_count = 1,
+            first_read_at = 4000,
+        )
+        val read = database.mangaQueries.getReadProgress("main-1|00012").executeAsOneOrNull()
+        assertNotNull("a read-progress row round-trips through the generated queries", read)
+        assertEquals(3L, read!!.last_page)
+        assertEquals(12.0, read.chapter_number, 0.0)
+        val highest = database.mangaQueries.getHighestReadChapterNumber("main-1").executeAsOne()
+        assertEquals("the highest-read twin query resolves", 12.0, highest, 0.0)
+    }
+
+    @Test
+    fun `migration 8 to 9 survives pre-created manga tables from the probe onCreate`() {
+        createV4Shape()
+        // The pre-flight cohort: the probe onCreate ran the FULL .sq schema
+        // BEFORE the chain — the manga tables already exist (empty) when
+        // 8.sqm runs. migrate must not abort (IF NOT EXISTS doctrine).
+        driver.execute(
+            null,
+            """
+            CREATE TABLE read_progress (
+                chapter_key TEXT NOT NULL PRIMARY KEY,
+                main_id TEXT,
+                chapter_number REAL NOT NULL DEFAULT 0,
+                last_page INTEGER NOT NULL DEFAULT 0,
+                page_count INTEGER NOT NULL DEFAULT 0,
+                completed INTEGER NOT NULL DEFAULT 0,
+                completed_at INTEGER,
+                last_read_at INTEGER NOT NULL,
+                read_count INTEGER NOT NULL DEFAULT 0,
+                first_read_at INTEGER
+            )
+            """.trimMargin(),
+            0,
+        )
+
+        AnikutaDatabase.Schema.migrate(driver, 8, 9)
+
+        assertTrue("read_progress still exists after the chain", tableExists("read_progress"))
+        assertTrue("the remaining tables were created by the chain", tableExists("data_cache_chapter"))
+    }
+
 }

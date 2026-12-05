@@ -1,0 +1,26 @@
+ANI-KUTA — third-party attributions
+====================================
+
+This product includes code whose member/layout contracts follow the public
+API surface of the following open-source projects. Each listed project keeps
+its own license; ANI-KUTA's own code remains under its repository license.
+
+1. Mihon / Tachiyomi (manga extension ABI + reader/downloads concepts)
+   - Project:    https://github.com/mihonapp/mihon
+   - License:    Apache License, Version 2.0 (see LICENSE-APACHE-2.0.txt)
+   - Copyright:  © 2015 Javier Tomás; © 2024 Mihon Open Source Project
+   - Used in:    core/source-api (eu.kanade.tachiyomi.source.* — the manga
+                 extension ABI the loader speaks), and as the design
+                 reference for the manga reader/downloads/tracker shapes.
+                 Every file derived from or mirroring the Mihon API surface
+                 carries an "Apache-2.0 notice" header comment.
+
+2. Aniyomi / Keiyoushi (anime extension ABI)
+   - Project:    https://github.com/aniyomiorg/aniyomi (and Keiyoushi forks)
+   - License:    Apache License, Version 2.0 (see LICENSE-APACHE-2.0.txt)
+   - Used in:    core/source-api (eu.kanade.tachiyomi.animesource.*)
+
+3. CloudStream (plugin ABI)
+   - Project:    https://github.com/Lagradost/CloudStream-3
+   - License:    GPL-3.0 (the ABI surface is re-declared clean-room in
+                 core/cloudstream-api; see that module's README)

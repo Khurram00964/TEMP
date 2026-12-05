@@ -61,6 +61,10 @@ class ContentRepository(
             Triple("cloudstream", "CloudStream", "com.lagradost.cloudstream"),
             Triple("sora", "Sora", "com.sora"),
             Triple("mangayomi", "MangaYomi", "com.mangayomi"),
+            // ROUND 209 (Part A): the Mihon ecosystem seed - system rows are
+            // INSERT OR IGNORE (idempotent on every launch), and 8.sqm seeds
+            // existing installs, so this is the fresh-install mirror.
+            Triple("mihon", "Mihon", "eu.kanade.tachiyomi"),
         ).forEach { (name, displayName, prefix) ->
             contentQueries.insertSystem(name, displayName, prefix, now)
         }

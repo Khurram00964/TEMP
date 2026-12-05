@@ -1,0 +1,195 @@
+-- ============================================================================
+-- Manga (ROUND 209, Part A — the image-format axis)
+--
+-- The manga twins of the video tables, following the SAME doctrines:
+--   data_cache_episode  -> data_cache_chapter   (extension chapter metadata cache)
+--   watch_progress      -> read_progress        (per-chapter reading state)
+--   watch_session       -> read_session         (per-streak reading time, profile parity)
+--   download_queue      -> manga_download_queue (chapter page/CBZ tasks)
+--
+-- Doctrine notes (learned the hard way elsewhere):
+-- * read_progress carries NO foreign key (the D-862 tracking-survival doctrine:
+--   deleting the manga/source must never wipe reading progress).
+-- * chapter_number is REAL (fractional chapters 12.5 are legal — the SEpisode
+--   episode_number precedent); the denormalized copy rides the row so the
+--   highest-read queries never CAST/SUBSTR.
+-- * read_progress.chapter_key is the app-wide key "{mainId}|{paddedChapter}"
+--   — the EpisodeKeys twin for chapters (MangaKeys, Part A).
+-- * data_cache_chapter keeps main_id+url identity (a chapter's URL is its
+--   identity on the source; numbers can repeat across scanlators).
+-- ============================================================================
+
+-- ── data_cache_chapter ─────────────────────────────────────────────────────
+-- The chapter-list cache: what the source last said, per manga. Fresh installs
+-- get it from here; existing installs get it from 8.sqm. Mirrors
+-- data_cache_episode's shape with chapter semantics (scanlator is first-class
+-- here — group releases are the norm, not an enrichment).
+CREATE TABLE IF NOT EXISTS data_cache_chapter (
+    main_id TEXT NOT NULL,
+    chapter_url TEXT NOT NULL,
+    chapter_number REAL NOT NULL,
+    name TEXT,
+    scanlator TEXT,
+    date_upload INTEGER NOT NULL DEFAULT 0,
+    fetched_at INTEGER NOT NULL,
+    FOREIGN KEY (main_id) REFERENCES main_entry(main_id) ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_data_cache_chapter_pk ON data_cache_chapter(main_id, chapter_url);
+CREATE INDEX IF NOT EXISTS idx_data_cache_chapter_main ON data_cache_chapter(main_id, chapter_number);
+
+-- ── read_progress ──────────────────────────────────────────────────────────
+-- Per-chapter reading state. `completed` fires when the LAST page is reached
+-- (no played-time threshold — reading is not playing). `read_count` mirrors
+-- watch_count (re-reads count). `last_page`/`page_count` are 0-based page
+-- indexes (page_count 0 = unknown until the first open resolves it).
+CREATE TABLE IF NOT EXISTS read_progress (
+    chapter_key TEXT NOT NULL PRIMARY KEY,
+    main_id TEXT,
+    chapter_number REAL NOT NULL DEFAULT 0,
+    last_page INTEGER NOT NULL DEFAULT 0,
+    page_count INTEGER NOT NULL DEFAULT 0,
+    completed INTEGER NOT NULL DEFAULT 0,
+    completed_at INTEGER,
+    last_read_at INTEGER NOT NULL,
+    read_count INTEGER NOT NULL DEFAULT 0,
+    first_read_at INTEGER
+    -- NO FK — the D-862 tracking-survival doctrine (see header).
+);
+
+CREATE INDEX IF NOT EXISTS idx_read_progress_main ON read_progress(main_id, chapter_number);
+CREATE INDEX IF NOT EXISTS idx_read_progress_last_read ON read_progress(last_read_at DESC);
+CREATE INDEX IF NOT EXISTS idx_read_progress_continue
+    ON read_progress(last_read_at DESC)
+    WHERE completed = 0 AND last_page > 0;
+
+-- ── read_session ───────────────────────────────────────────────────────────
+-- The profile's time ledger twin: one row per continuous reading streak
+-- (the watch_session precedent — the Profile page buckets by local day).
+CREATE TABLE IF NOT EXISTS read_session (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    main_id TEXT NOT NULL,
+    chapter_key TEXT NOT NULL,
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER NOT NULL,
+    read_ms INTEGER NOT NULL DEFAULT 0
+    -- NO FK — same doctrine as read_progress.
+);
+
+CREATE INDEX IF NOT EXISTS idx_read_session_started ON read_session(started_at);
+CREATE INDEX IF NOT EXISTS idx_read_session_chapter ON read_session(chapter_key, ended_at DESC);
+
+-- ── manga_download_queue ───────────────────────────────────────────────────
+-- Chapter download tasks. PARALLEL to download_queue (whose video columns
+-- dominate its row) — the engine is shared, the schema is not (Part F feeds
+-- this table). `page_list_json` is the resolved chapter's page manifest
+-- (index/url pairs) captured at enqueue so a re-resolve never changes the
+-- task; `save_as_cbz` picks the on-disk form (default CBZ, live fold-out).
+CREATE TABLE IF NOT EXISTS manga_download_queue (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    main_id TEXT NOT NULL,
+    chapter_key TEXT NOT NULL,
+    chapter_number REAL NOT NULL DEFAULT 0,
+    chapter_name TEXT,
+    chapter_url TEXT,
+    scanlator TEXT,
+    source_id INTEGER NOT NULL DEFAULT 0,
+    page_list_json TEXT,
+    save_as_cbz INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'QUEUED',
+    progress_bytes INTEGER NOT NULL DEFAULT 0,
+    total_bytes INTEGER NOT NULL DEFAULT 0,
+    error_message TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_manga_download_queue_chapter ON manga_download_queue(main_id, chapter_key);
+CREATE INDEX IF NOT EXISTS idx_manga_download_queue_status ON manga_download_queue(status);
+
+-- ── Queries ────────────────────────────────────────────────────────────────
+
+upsertReadProgress:
+INSERT OR REPLACE INTO read_progress(
+    chapter_key, main_id, chapter_number, last_page, page_count,
+    completed, completed_at, last_read_at, read_count, first_read_at
+) VALUES (
+    :chapter_key, :main_id, :chapter_number, :last_page, :page_count,
+    :completed, :completed_at, :last_read_at, :read_count, :first_read_at
+);
+
+getReadProgress:
+SELECT * FROM read_progress WHERE chapter_key = ?;
+
+getRecentReadProgress:
+SELECT * FROM read_progress
+ORDER BY last_read_at DESC
+LIMIT ?;
+
+getContinueReading:
+SELECT * FROM read_progress
+WHERE completed = 0 AND last_page > 0
+ORDER BY last_read_at DESC
+LIMIT ?;
+
+-- The tracker bridge's input (the getHighestWatchedEpisodeNumber twin):
+-- the highest chapter number the user has read for a manga.
+getHighestReadChapterNumber:
+SELECT COALESCE(MAX(chapter_number), 0)
+FROM read_progress
+WHERE main_id = ?;
+
+getAllHighestReadNumbers:
+SELECT main_id, COALESCE(MAX(chapter_number), 0) AS highest
+FROM read_progress
+WHERE main_id IS NOT NULL
+GROUP BY main_id;
+
+deleteReadProgress:
+DELETE FROM read_progress WHERE chapter_key = ?;
+
+upsertChapterCache:
+INSERT OR REPLACE INTO data_cache_chapter(
+    main_id, chapter_url, chapter_number, name, scanlator, date_upload, fetched_at
+) VALUES (
+    :main_id, :chapter_url, :chapter_number, :name, :scanlator, :date_upload, :fetched_at
+);
+
+getChapterCache:
+SELECT * FROM data_cache_chapter WHERE main_id = ? ORDER BY chapter_number ASC, chapter_url ASC;
+
+clearChapterCache:
+DELETE FROM data_cache_chapter WHERE main_id = ?;
+
+insertReadSession:
+INSERT INTO read_session(main_id, chapter_key, started_at, ended_at, read_ms)
+VALUES (:main_id, :chapter_key, :started_at, :ended_at, :read_ms);
+
+getAllReadSessions:
+SELECT * FROM read_session;
+
+enqueueChapterDownload:
+INSERT OR REPLACE INTO manga_download_queue(
+    main_id, chapter_key, chapter_number, chapter_name, chapter_url, scanlator,
+    source_id, page_list_json, save_as_cbz, status, progress_bytes, total_bytes,
+    error_message, created_at, updated_at
+) VALUES (
+    :main_id, :chapter_key, :chapter_number, :chapter_name, :chapter_url, :scanlator,
+    :source_id, :page_list_json, :save_as_cbz, 'QUEUED', 0, 0,
+    NULL, :created_at, :updated_at
+);
+
+getChapterDownloadQueue:
+SELECT * FROM manga_download_queue ORDER BY created_at ASC;
+
+getChapterDownload:
+SELECT * FROM manga_download_queue WHERE main_id = ? AND chapter_key = ? LIMIT 1;
+
+updateChapterDownloadStatus:
+UPDATE manga_download_queue
+SET status = :status, progress_bytes = :progress_bytes, total_bytes = :total_bytes,
+    error_message = :error_message, updated_at = :updated_at
+WHERE id = :id;
+
+deleteChapterDownload:
+DELETE FROM manga_download_queue WHERE id = :id;

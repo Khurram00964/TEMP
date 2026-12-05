@@ -1,0 +1,91 @@
+-- Schema v8 → v9 (ROUND 209, Part A — the manga/image axis):
+--
+-- THE MANGA TABLES land here: data_cache_chapter (the chapter-list cache,
+-- twin of data_cache_episode), read_progress + read_session (the reading
+-- twins of watch_progress/watch_session — NO foreign keys, the D-862
+-- tracking-survival doctrine), and manga_download_queue (the chapter
+-- download tasks — a PARALLEL table to download_queue, whose video columns
+-- dominate its row; the engine is shared in Part F, the schema is not).
+--
+-- Content identity needs NO migration: main_entry.content_type ('manga') +
+-- content_format ('images') are free TEXT, and content_identity gains the
+-- 'mihon' kind at runtime. The system seed row for mihon rides here so
+-- existing installs resolve it without a reseed.
+--
+-- IF NOT EXISTS everywhere (the 6.sqm lesson): the onUpgrade pre-flight's
+-- probe runs the full current .sq schema BEFORE this chain on any device
+-- missing even one probe table, so these tables (+ indexes) can ALREADY
+-- exist here; a bare CREATE would throw inside onUpgrade → rollback →
+-- the crash-loop class. Safe to edit post-release: a device already at v9
+-- never re-runs this file (user_version gates the chain).
+
+CREATE TABLE IF NOT EXISTS data_cache_chapter (
+    main_id TEXT NOT NULL,
+    chapter_url TEXT NOT NULL,
+    chapter_number REAL NOT NULL,
+    name TEXT,
+    scanlator TEXT,
+    date_upload INTEGER NOT NULL DEFAULT 0,
+    fetched_at INTEGER NOT NULL,
+    FOREIGN KEY (main_id) REFERENCES main_entry(main_id) ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_data_cache_chapter_pk ON data_cache_chapter(main_id, chapter_url);
+CREATE INDEX IF NOT EXISTS idx_data_cache_chapter_main ON data_cache_chapter(main_id, chapter_number);
+
+CREATE TABLE IF NOT EXISTS read_progress (
+    chapter_key TEXT NOT NULL PRIMARY KEY,
+    main_id TEXT,
+    chapter_number REAL NOT NULL DEFAULT 0,
+    last_page INTEGER NOT NULL DEFAULT 0,
+    page_count INTEGER NOT NULL DEFAULT 0,
+    completed INTEGER NOT NULL DEFAULT 0,
+    completed_at INTEGER,
+    last_read_at INTEGER NOT NULL,
+    read_count INTEGER NOT NULL DEFAULT 0,
+    first_read_at INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS idx_read_progress_main ON read_progress(main_id, chapter_number);
+CREATE INDEX IF NOT EXISTS idx_read_progress_last_read ON read_progress(last_read_at DESC);
+CREATE INDEX IF NOT EXISTS idx_read_progress_continue
+    ON read_progress(last_read_at DESC)
+    WHERE completed = 0 AND last_page > 0;
+
+CREATE TABLE IF NOT EXISTS read_session (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    main_id TEXT NOT NULL,
+    chapter_key TEXT NOT NULL,
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER NOT NULL,
+    read_ms INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_read_session_started ON read_session(started_at);
+CREATE INDEX IF NOT EXISTS idx_read_session_chapter ON read_session(chapter_key, ended_at DESC);
+
+CREATE TABLE IF NOT EXISTS manga_download_queue (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    main_id TEXT NOT NULL,
+    chapter_key TEXT NOT NULL,
+    chapter_number REAL NOT NULL DEFAULT 0,
+    chapter_name TEXT,
+    chapter_url TEXT,
+    scanlator TEXT,
+    source_id INTEGER NOT NULL DEFAULT 0,
+    page_list_json TEXT,
+    save_as_cbz INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'QUEUED',
+    progress_bytes INTEGER NOT NULL DEFAULT 0,
+    total_bytes INTEGER NOT NULL DEFAULT 0,
+    error_message TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_manga_download_queue_chapter ON manga_download_queue(main_id, chapter_key);
+CREATE INDEX IF NOT EXISTS idx_manga_download_queue_status ON manga_download_queue(status);
+
+-- The mihon system seed (existing installs resolve systems by name; fresh
+-- installs get the same row from ContentRepository's seed).
+INSERT OR IGNORE INTO system(name) VALUES ('mihon');
