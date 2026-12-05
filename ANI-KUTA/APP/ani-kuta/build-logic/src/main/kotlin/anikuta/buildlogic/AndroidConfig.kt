@@ -544,8 +544,17 @@ object AndroidConfig {
     // duplicate; the DB row is repaired if it was missing the file).
     // Also: SubtitleEngine.guessExtension gained .ttml (MPV detects external
     // sub formats by extension).
-    const val versionCode = 10229
-    const val versionName = "1.1.129"
+    const val versionCode = 10230
+    const val versionName = "1.1.130"
+    // ROUND 194 (v1.1.130): THE v1.1.129 DEVICE REPORT - "the background is
+    // transparent for the bottom navigation bar and the more screen elements".
+    // - Cause: the glass tint shipped at 0.60 opacity, so 40% of the scrolling
+    //   content behind a surface showed through.
+    // - Modifier.glass now paints an explicit OPAQUE floor (the caller's
+    //   ground-tinted colour) plus the first screen's hairline: the bottom bar,
+    //   the More rows and the wizard's panels are solid. The blur library stays
+    //   wired and takes over only if a caller passes tintAlpha < 1f (the
+    //   frosted-pane look is one argument away, deliberately).
     // ROUND 193 (v1.1.129): THE v1.1.128 DEVICE REPORT - THE REAL BLUR.
     // - haze 1.6.10 (verified on Maven Central, its API read out of the
     //   published artifact before it was taken) is the backdrop blur.
