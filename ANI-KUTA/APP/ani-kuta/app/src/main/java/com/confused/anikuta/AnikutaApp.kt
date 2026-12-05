@@ -238,6 +238,55 @@ class AnikutaApp : com.lagradost.cloudstream3.CloudStreamApp(),
                 Logger.i("AnikutaApp") { "Database warmed up (the first open off the main thread)" }
             }.onFailure { t ->
                 Logger.e("AnikutaApp", t) { "Database warm-up failed: ${t.message}" }
+                // ROUND 205 (the user's order: "it should show the something
+                // went wrong screen and stop there... I could copy the logs"):
+                // a failed FIRST open used to be swallowed here, after which
+                // every later consumer re-opened on the UI thread and threw
+                // there - the black-screen crash loop. Instead: write the
+                // failure into the SAME crash file the handler/watchdog use
+                // and hand the user to ErrorActivity - a calm, copyable
+                // report with Restart/Close, no loop, no black screen. The
+                // process is NOT killed: the user chooses (Restart retries
+                // MainActivity; Close exits). A DB that fails here fails
+                // every open, so stopping is always correct.
+                com.confused.anikuta.error.BootWatchdog.mark("db warm-up FAILED: ${t.javaClass.simpleName}: ${t.message}")
+                try {
+                    val sw = java.io.StringWriter()
+                    t.printStackTrace(java.io.PrintWriter(sw))
+                    val time = java.text.SimpleDateFormat(
+                        "yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.US,
+                    ).format(java.util.Date())
+                    val report = buildString {
+                        appendLine("=== ANIKUTA STARTUP FAILURE REPORT ===")
+                        appendLine("Time: $time")
+                        appendLine("Android API: ${android.os.Build.VERSION.SDK_INT} (${android.os.Build.VERSION.RELEASE})")
+                        appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+                        appendLine()
+                        appendLine("THE DATABASE COULD NOT BE OPENED DURING STARTUP.")
+                        appendLine("The app stopped here instead of crashing on a loop -")
+                        appendLine("this report is the evidence. Your data is untouched.")
+                        appendLine()
+                        appendLine("Exception: ${t.javaClass.name}")
+                        appendLine("Message: ${t.message}")
+                        appendLine()
+                        appendLine("Stack trace:")
+                        appendLine(sw.toString())
+                        appendLine("── BOOT TIMELINE ──")
+                        com.confused.anikuta.error.BootWatchdog.timelineLines().forEach { appendLine("  $it") }
+                    }
+                    java.io.File(filesDir, com.confused.anikuta.error.AnikutaCrashHandler.CRASH_FILE)
+                        .writeText(report)
+                    startActivity(
+                        android.content.Intent(this@AnikutaApp, com.confused.anikuta.error.ErrorActivity::class.java).apply {
+                            addFlags(
+                                android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                                    android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                            )
+                        },
+                    )
+                } catch (launchError: Exception) {
+                    Logger.e("AnikutaApp", launchError) { "Startup-failure screen could not launch: ${launchError.message}" }
+                }
             }
         }
 
