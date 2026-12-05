@@ -96,6 +96,33 @@ class DatabaseDriverFactory(private val context: Context) {
                  * correct backfilled values — all v5 rows are 2-part anime
                  * keys, so season 1 is the honest default).
                  */
+                /**
+                 * ROUND 197 (the professional-release pre-flight): THE DOWNGRADE
+                 * GUARD. The professional v1.1.8 line (2026-09-19) shipped a DB
+                 * whose schema version was 139 (its .sqm set ran to 138); this
+                 * head's schema version is 8 (7.sqm + 1). Android's default
+                 * onDowngrade THROWS - "Can't downgrade database from version
+                 * 139 to 8" - so a professional install updating to the next
+                 * professional build would crash on the first database open,
+                 * before any frame (the same failure CLASS as the v1.1.113-116
+                 * boot loop, different cause).
+                 *
+                 * The guard does NOT throw: the schema is additive (a newer DB
+                 * is a superset, extra columns are harmless to named-column
+                 * queries), and [migrateSchemaIfNeeded] adds any column this
+                 * build expects but a legacy DB lacks. user_version is left as
+                 * it is - the guard re-runs cheaply on each open.
+                 */
+                override fun onDowngrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
+                    android.util.Log.w(
+                        "Anikuta:Core:Database",
+                        "database downgrade observed ($oldVersion -> $newVersion) - " +
+                            "a professional-line database opened by this build; " +
+                            "running the additive columns, not throwing.",
+                    )
+                    migrateSchemaIfNeeded(db)
+                }
+
                 private fun migrateV5ShapeIfNeeded(db: SupportSQLiteDatabase, oldVersion: Int) {
                     if (oldVersion != 5) return
                     if (hasColumn(db, "watch_progress", "season_number")) return
