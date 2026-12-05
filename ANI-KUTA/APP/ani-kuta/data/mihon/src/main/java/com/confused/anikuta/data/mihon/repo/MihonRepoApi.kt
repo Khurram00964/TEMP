@@ -7,7 +7,7 @@ import com.confused.anikuta.data.mihon.model.MihonExtension
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.ProtoBuf
+import kotlinx.serialization.protobuf.ProtoBuf
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
