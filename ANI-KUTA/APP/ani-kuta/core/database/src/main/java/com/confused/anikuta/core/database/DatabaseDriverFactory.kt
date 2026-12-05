@@ -132,6 +132,28 @@ class DatabaseDriverFactory(private val context: Context) {
                     migrateSchemaIfNeeded(db)
                 }
 
+                /**
+                 * ROUND 199/201: a schema statement that cannot run against a foreign
+                 * (professional-line) shape is SKIPPED with a log, never fatal. Every
+                 * ALTER is column-guarded, so a skip only means the column exists; the
+                 * index/dedupe statements affect speed alone. A failed upgrade is a boot
+                 * loop - no statement in here may throw.
+                 *
+                 * (A MEMBER, not a local of one migration function: the probe set spans
+                 * several of them - round 201's bulk conversion reached the v5 probe and
+                 * the local scope broke the build.)
+                 */
+                private fun safeExec(db2: SupportSQLiteDatabase, sql: String) {
+                    try {
+                        db2.execSQL(sql)
+                    } catch (e: Exception) {
+                        android.util.Log.w(
+                            "Anikuta:Core:Database",
+                            "skipped a non-fatal schema statement (" + e.message + ")",
+                        )
+                    }
+                }
+
                 private fun migrateV5ShapeIfNeeded(db: SupportSQLiteDatabase, oldVersion: Int) {
                     if (oldVersion != 5) return
                     if (hasColumn(db, "watch_progress", "season_number")) return
@@ -147,16 +169,6 @@ class DatabaseDriverFactory(private val context: Context) {
                     // foreign (professional-line) shape is SKIPPED, not fatal - these
                     // statements only affect speed, never correctness, and a failed
                     // upgrade is a boot loop.
-                    fun safeExec(db2: SupportSQLiteDatabase, sql: String) {
-                        try {
-                            db2.execSQL(sql)
-                        } catch (e: Exception) {
-                            android.util.Log.w(
-                                "Anikuta:Core:Database",
-                                "skipped a non-fatal schema statement (" + e.message + ")",
-                            )
-                        }
-                    }
                     // ── Phase WP: watch_progress new columns (PLAN §1.1, §1.8) ──
                     // The .sq CREATE TABLE is edited for fresh installs + codegen.
                     // Existing dev installs get the new columns via these ALTER TABLEs.
