@@ -43,6 +43,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import com.confused.anikuta.core.designsystem.theme.glassRow
+import androidx.compose.ui.graphics.Color
+import com.confused.anikuta.core.designsystem.theme.glass
 
 /**
  * A "More" screen list row — leading icon, title + subtitle, trailing chevron.
@@ -166,9 +168,14 @@ fun MoreListRow(
     }
 
     Surface(
-        // ROUND 192: opaque glass under a colored background (see glassRow).
-        color = MaterialTheme.colorScheme.glassRow,
-        shape = RoundedCornerShape(12.dp),
+        // ROUND 193: REAL glass - the backdrop blurred, tinted, hairline
+        // (the first screen's block recipe, verified against the blur library).
+        color = Color.Transparent,
+        shape = MoreRowShape,
+        modifier = Modifier.glass(
+            shape = MoreRowShape,
+            fallback = MaterialTheme.colorScheme.glassRow,
+        ),
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -277,3 +284,6 @@ fun MoreSectionLabel(
         modifier = modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp),
     )
 }
+
+/** ROUND 193: the row's corner radius in one place (the glass shape needs it). */
+private val MoreRowShape = RoundedCornerShape(12.dp)

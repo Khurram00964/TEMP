@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.confused.anikuta.core.designsystem.theme.ActiveNavPillShape
 import com.confused.anikuta.core.designsystem.theme.BottomNavPillShape
 import com.confused.anikuta.core.designsystem.theme.Motion
+import com.confused.anikuta.core.designsystem.theme.glass
 
 /**
  * ANI-KUTA bottom navigation bar — a floating pill overlay.
@@ -110,8 +111,14 @@ fun AnikutaBottomNavBar(
         contentAlignment = Alignment.BottomCenter,
     ) {
         Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant,
+            // ROUND 193: the bar is real glass - the backdrop blurs under it.
+            color = Color.Transparent,
             shape = BottomNavPillShape,
+            modifier = Modifier.glass(
+                shape = BottomNavPillShape,
+                fallback = MaterialTheme.colorScheme.surfaceVariant,
+                blurRadius = 28.dp,
+            ),
             shadowElevation = 8.dp,
         ) {
             if (selectionModeContent != null) {

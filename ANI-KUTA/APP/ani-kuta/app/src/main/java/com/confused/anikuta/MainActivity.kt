@@ -161,6 +161,7 @@ import com.lagradost.cloudstream3.CommonActivity
 import org.koin.compose.koinInject
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import com.confused.anikuta.core.designsystem.theme.hazeSourceRoot
 
 /**
  * CloudStream V2 (Task 51): MainActivity extends AppCompatActivity (was
@@ -266,6 +267,11 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
             val ambientContent = androidx.compose.runtime.remember {
                 com.confused.anikuta.core.designsystem.theme.AmbientContentState()
             }
+            // ROUND 193: ONE haze state for the whole app - the root's
+            // content is the glass surfaces' blur source.
+            val hazeState = androidx.compose.runtime.remember {
+                dev.chrisbanes.haze.HazeState()
+            }
             val themeMode = prefs.themeMode.value
             val amoled = prefs.amoled.value
             // Accent seed: resolves CUSTOM → stored custom accent, else preset seed.
@@ -299,6 +305,7 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.confused.anikuta.core.designsystem.theme.LocalBackgroundStyle provides backgroundStyle,
                     com.confused.anikuta.core.designsystem.theme.LocalAmbientContent provides ambientContent,
+                    com.confused.anikuta.core.designsystem.theme.LocalHazeState provides hazeState,
                 ) {
                     AppRoot()
                 }
@@ -1210,7 +1217,9 @@ fun AppRoot() {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
+                .background(MaterialTheme.colorScheme.background)
+                // ROUND 193: everything under this root is the blur source.
+                .hazeSourceRoot(),
         ) {
             // ROUND 188: the ONE ambient field, behind every screen (the root
             // Box above stays the OPAQUE base - never migrate this paint).

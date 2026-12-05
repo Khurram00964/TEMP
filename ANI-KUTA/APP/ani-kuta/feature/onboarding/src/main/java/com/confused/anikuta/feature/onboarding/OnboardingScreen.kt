@@ -106,6 +106,7 @@ import kotlin.math.abs
 import com.confused.anikuta.core.designsystem.theme.screenBackground
 import com.confused.anikuta.core.designsystem.theme.glassBorder
 import com.confused.anikuta.core.designsystem.theme.glassPanel
+import com.confused.anikuta.core.designsystem.theme.glass
 
 /**
  * D-403 (round 28) → D-405 (round 29) → D-406 (round 30): the onboarding
@@ -674,15 +675,15 @@ private fun Modifier.drawGlowBehind(accent: Color): Modifier = drawBehind {
  */
 @Composable
 private fun OnboardingGlassPanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    // ROUND 193: REAL glass (blur behind + tint + hairline), the same recipe
+    // the More rows and the bars wear.
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        // ROUND 191: the first screen's block recipe (a theme token).
-        color = MaterialTheme.colorScheme.glassPanel,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.glassBorder,
+        modifier = modifier.glass(
+            shape = RoundedCornerShape(20.dp),
+            fallback = MaterialTheme.colorScheme.glassPanel,
         ),
+        shape = RoundedCornerShape(20.dp),
+        color = Color.Transparent,
     ) {
         content()
     }
