@@ -544,8 +544,22 @@ object AndroidConfig {
     // duplicate; the DB row is repaired if it was missing the file).
     // Also: SubtitleEngine.guessExtension gained .ttml (MPV detects external
     // sub formats by extension).
-    const val versionCode = 10227
-    const val versionName = "1.1.127"
+    const val versionCode = 10228
+    const val versionName = "1.1.128"
+    // ROUND 192 (v1.1.128): THE v1.1.127 DEVICE REPORT (the glass, the light
+    // mode, the header positions).
+    // - The theme: under a colored background the card surfaces are the
+    //   GROUND tinted slightly lighter (a dark glass panel) - round 191's flat
+    //   white wash read as grey slabs and leaked into the pop-ups; the light
+    //   mode gets an OFF-WHITE ground (0xFFF4F1EB) with a black-tinted glass
+    //   palette.
+    // - glassPanel / glassBorder wear the glass container (the wizard's
+    //   blocks, the back arrow, the Later button); glassRow keeps the More
+    //   rows opaque (a 40% wash showed the content through).
+    // - The field painter records its own window origin and a header's probe
+    //   subtracts it: a node's window position and the field's root-relative
+    //   position differ where the insets apply - the library's top read as a
+    //   different colour than the list under it.
     // ROUND 191 (v1.1.127): THE v1.1.126 DEVICE REPORT + THE EXTENSION FIX.
     // - CloudStream extensions: "Load Failure - NoSuchFieldError: No field
     //   $stable ... in class ...plugins.Plugin" is fixed at the source - the
