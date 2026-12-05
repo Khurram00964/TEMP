@@ -19,6 +19,17 @@ import androidx.compose.ui.graphics.Color
  */
 enum class BackgroundStyle { NORMAL, AMBIENT, CONTENT }
 
+/**
+ * ROUND 190 (the v1.1.125 device report): THE FIRST SCREEN'S GROUND. The
+ * welcome screen paints its own deep warm-dark base (near #110B0D) with the
+ * accent glow above and the ember below - every other screen sat on the
+ * theme's lighter dark (#161220-ish), so the field read as a different, flat
+ * Material surface. While an ambient style is on, the dark scheme's
+ * BACKGROUND becomes this ground (AnikutaTheme), so every screen, header and
+ * scrim shares one base. Normal keeps the theme's own background.
+ */
+val AmbientGround = Color(0xFF120B0D)
+
 /** The active style; provided around the whole app (MainActivity). */
 val LocalBackgroundStyle = staticCompositionLocalOf { BackgroundStyle.NORMAL }
 

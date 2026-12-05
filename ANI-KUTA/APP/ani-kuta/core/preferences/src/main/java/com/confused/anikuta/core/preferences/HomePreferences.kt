@@ -39,6 +39,7 @@ class HomePreferences(
     companion object {
         // CORE_RULES §20 tag when logging lands: "Anikuta:Core:Preferences:Home".
         private const val KEY_AIRS_SOURCE = "home_airs_source"
+        private const val KEY_AIRS_TODAY_ENABLED = "home_airs_today_enabled"
 
         // ROUND 152: the popular-tags cache keys + the 7-day TTL.
         private const val KEY_POPULAR_TAGS = "popular_tags_json"
@@ -55,6 +56,15 @@ class HomePreferences(
 
         /** The popular-tags cache TTL — 7 days, then a background refresh. */
         const val POPULAR_TAGS_TTL_MS = 7L * 24 * 60 * 60 * 1000
+    }
+
+    // ROUND 190: whether the home shows the "Airs today" section at all.
+    private val _airsTodayEnabled = MutableStateFlow(store.getBoolean(KEY_AIRS_TODAY_ENABLED, true))
+    val airsTodayEnabled: StateFlow<Boolean> = _airsTodayEnabled.asStateFlow()
+
+    fun setAirsTodayEnabled(value: Boolean) {
+        store.putBoolean(KEY_AIRS_TODAY_ENABLED, value)
+        _airsTodayEnabled.value = value
     }
 
     private val _airsSource = MutableStateFlow(getAirsSource())

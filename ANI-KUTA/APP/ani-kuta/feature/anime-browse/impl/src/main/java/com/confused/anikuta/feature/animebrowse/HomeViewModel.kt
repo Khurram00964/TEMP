@@ -231,6 +231,9 @@ class HomeViewModel(
     private val _airsToday = MutableStateFlow<List<HomeAirsItem>>(emptyList())
     val airsToday: StateFlow<List<HomeAirsItem>> = _airsToday.asStateFlow()
 
+    /** ROUND 190: the Home page's "Show Airs today" switch (false = the section is hidden). */
+    val airsTodayEnabled: StateFlow<Boolean> = homePreferences.airsTodayEnabled
+
     /** The suggestion field's pool + its refresh token (a bump reshuffles the field). */
     private val _suggestedPool = MutableStateFlow(HomeSuggestionPool(emptyList()))
     val suggestedPool: StateFlow<HomeSuggestionPool> = _suggestedPool.asStateFlow()

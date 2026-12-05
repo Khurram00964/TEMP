@@ -135,6 +135,8 @@ fun AnikutaTheme(
     amoled: Boolean = false,
     accentSeed: Color = AccentPreset.LIME.seed,
     customTheme: CustomThemeColors? = null,
+    // ROUND 190: the background system's ground (see BackgroundStyle.kt).
+    ambientGround: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = if (customTheme != null) {
@@ -159,6 +161,9 @@ fun AnikutaTheme(
                 surfaceContainerHigh = Color(0xFF161616),
                 surfaceContainerHighest = Color(0xFF1A1A1A),
             )
+        } else if (ambientGround && darkTheme) {
+            // ROUND 190: the first screen's ground under an ambient style.
+            accentScheme.copy(background = AmbientGround)
         } else {
             accentScheme
         }

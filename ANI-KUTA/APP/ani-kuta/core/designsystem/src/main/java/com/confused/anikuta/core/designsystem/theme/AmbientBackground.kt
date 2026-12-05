@@ -67,12 +67,11 @@ data class AmbientSpec(
     val hueB: Color,
     val alphaB: Float,
     val bx: Float,
+    val ay: Float,
+    val by: Float,
     val radiusA: Float,
     val radiusB: Float,
 ) {
-    /** The anchor rows, as fractions of the height (the wash hangs from above the top edge). */
-    private val ay: Float get() = -0.10f
-    private val by: Float get() = 1.02f
 
     /** The field's colour at a point (px), the painter's own formula. */
     fun colorAt(base: Color, w: Float, h: Float, x: Float, y: Float): Color {
@@ -103,10 +102,14 @@ private fun range(seed: Int, salt: Int, from: Float, to: Float) =
     from + (to - from) * ambientHash01(seed, salt)
 
 /**
- * ROUND 189: the seed + the colours -> the composition. Pure, deterministic:
- * the same screen composes the same field every time; another screen's wash
- * hangs from somewhere else along the top edge. Light mode keeps the hues at
- * 55% of the dark alpha (a tinted paper, not neon).
+ * ROUND 190 (the user's word - "by default the screens will look similar to
+ * the very first screen"): the composition IS the welcome screen's - the
+ * accent glow upper right (centre about 0.78 x 0.24, radius 0.55 of the
+ * width, 20%), the warm ember lower left (0.18 x 0.78, radius 0.48, 10%).
+ * The seed shifts each anchor a little, so a screen is never a carbon copy
+ * of its neighbour but always the same picture. Home + details (TOP) keep
+ * only the accent glow, stronger, behind the hero. Light mode keeps the hues
+ * at 55% of the alpha.
  */
 fun ambientSpec(
     style: BackgroundStyle,
@@ -120,28 +123,21 @@ fun ambientSpec(
     val fromContent = style == BackgroundStyle.CONTENT && contentA != null
     val hueA = if (fromContent) contentA!! else accent
     val light = if (dark) 1f else 0.55f
-    // A content colour is the POINT of the CONTENT style - it leads clearly.
-    val lead = when {
-        focus == AmbientFocus.TOP -> 0.30f
-        fromContent -> 0.34f
-        else -> 0.26f
-    }
-    val ax = range(seed, 1, 0.2f, 0.8f)
+    val top = focus == AmbientFocus.TOP
     return AmbientSpec(
         hueA = hueA,
-        alphaA = lead * light,
-        ax = ax,
+        // A content colour leads clearly - it is the point of the CONTENT style.
+        alphaA = (if (top) 0.26f else if (fromContent) 0.30f else 0.20f) * light,
+        ax = range(seed, 1, 0.66f, 0.86f),
+        ay = range(seed, 2, if (top) 0.12f else 0.18f, if (top) 0.20f else 0.30f),
         hueB = if (fromContent) (contentB ?: contentA!!) else EMBER,
-        // The TOP variant is the hero's own wash - no second glow under the lists.
-        alphaB = if (focus == AmbientFocus.TOP || (fromContent && contentB == null)) 0f else 0.10f * light,
-        bx = (1.15f - ax).coerceIn(0.1f, 0.9f),
-        radiusA = if (focus == AmbientFocus.TOP) 1.10f else range(seed, 5, 0.95f, 1.15f),
-        radiusB = 0.80f,
+        alphaB = if (top || (fromContent && contentB == null)) 0f else 0.10f * light,
+        bx = range(seed, 3, 0.10f, 0.28f),
+        by = range(seed, 4, 0.70f, 0.84f),
+        radiusA = if (top) 0.62f else 0.55f,
+        radiusB = 0.48f,
     )
 }
-
-/** The field behind the current screen (null = NORMAL, or outside the app root). */
-val LocalAmbientSpec = staticCompositionLocalOf<AmbientSpec?> { null }
 
 /**
  * ROUND 189 - THE FIX for "the blur effect at the top got affected badly":
@@ -163,7 +159,7 @@ val ColorScheme.headerScrim: Color
 @Composable
 fun ColorScheme.fieldColorAt(fractionY: Float): Color {
     if (LocalBackgroundStyle.current == BackgroundStyle.NORMAL) return background
-    val spec = LocalAmbientSpec.current ?: return background
+    val spec = LocalAmbientContent.current.spec ?: return background
     val size = LocalWindowInfo.current.containerSize
     if (size.width <= 0 || size.height <= 0) return background
     return spec.colorAt(
@@ -220,6 +216,8 @@ fun AmbientBackground(
         }
     }
 
+    val twoPi = 2f * Math.PI.toFloat()
+
     Crossfade(
         targetState = spec,
         animationSpec = tween(Motion.DurationSharedFlight + 100, easing = androidx.compose.animation.core.FastOutSlowInEasing),
@@ -233,7 +231,8 @@ fun AmbientBackground(
                     val breathe = 1f + 0.08f * sin(timeSec * 2f * Math.PI.toFloat() / 9f)
                     val w = size.width
                     val h = size.height
-                    val ax = Offset(w * current.ax, h * (-0.10f))
+                    // The welcome screen's slow drift - a breathe of place as well as strength.
+                    val ax = Offset(w * (current.ax + 0.04f * sin(timeSec * twoPi / 26f)), h * (current.ay + 0.03f * cos(timeSec * twoPi / 26f)))
                     val radiusA = w * current.radiusA
                     drawCircle(
                         brush = Brush.radialGradient(
@@ -245,7 +244,7 @@ fun AmbientBackground(
                         center = ax,
                     )
                     if (current.alphaB > 0f) {
-                        val bx = Offset(w * current.bx, h * 1.02f)
+                        val bx = Offset(w * (current.bx + 0.03f * sin(timeSec * twoPi / 19f)), h * (current.by + 0.03f * cos(timeSec * twoPi / 19f)))
                         val radiusB = w * current.radiusB
                         drawCircle(
                             brush = Brush.radialGradient(
@@ -274,6 +273,9 @@ class AmbientContentState {
         private set
     var secondary by mutableStateOf<Color?>(null)
         private set
+
+    /** ROUND 190: the field behind the current screen - the header colour reads it. */
+    var spec by mutableStateOf<AmbientSpec?>(null)
     private var owner: Any? = null
 
     /** Returns the ownership token of this value. */

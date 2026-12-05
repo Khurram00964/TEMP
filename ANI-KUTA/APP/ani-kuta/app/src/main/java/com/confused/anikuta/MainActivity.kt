@@ -285,6 +285,8 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
             AnikutaTheme(
                 darkTheme = isDark,
                 amoled = amoled,
+                // ROUND 190: the first screen's ground while a colored background is on.
+                ambientGround = backgroundStyle != com.confused.anikuta.core.designsystem.theme.BackgroundStyle.NORMAL,
                 accentSeed = accentSeed,
                 customTheme = customTheme,
             ) {
@@ -3636,11 +3638,15 @@ private fun AmbientNavBackground(currentKey: Any?) {
         contentB = content.secondary,
         dark = dark,
     )
-    // ROUND 189: the spec rides down so a pinned header can wear the field's
-    // own colour (ColorScheme.headerScrim).
-    androidx.compose.runtime.CompositionLocalProvider(com.confused.anikuta.core.designsystem.theme.LocalAmbientSpec provides spec) {
-        com.confused.anikuta.core.designsystem.theme.AmbientBackground(spec = spec, base = base)
+    // ROUND 190: the spec rides through the HOISTED holder (a CompositionLocal
+    // provided here never reaches the screens - they are siblings, not
+    // children - which is why every header fell back to the plain theme
+    // colour in v1.1.125). A pinned header reads it (ColorScheme.headerScrim).
+    androidx.compose.runtime.SideEffect { content.spec = spec }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { content.spec = null }
     }
+    com.confused.anikuta.core.designsystem.theme.AmbientBackground(spec = spec, base = base)
 }
 
 /**

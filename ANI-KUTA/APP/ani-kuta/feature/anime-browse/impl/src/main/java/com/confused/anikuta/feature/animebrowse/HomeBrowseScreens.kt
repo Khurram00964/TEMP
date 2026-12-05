@@ -370,8 +370,12 @@ class HomeGenresViewModel(
         if (pools.size >= 2) {
             // ROUND 189 (the user's word): several pools = ONE merged list - a
             // genre opens every selected source that carries it, in one grid.
-            // The AniList tags row stays a single-pool feature.
-            publish(listOf(HomeGenreGroup("Genres", mergedGenreLabels(pools), feeds = pools.map { it.name })))
+            // ROUND 190 (the user's word): the AniList tags row stays, UNDER
+            // the merged list, while an AniList pool is selected.
+            val hasAniList = pools.any { it.source == HomeSource.ANILIST }
+            val merged = listOf(HomeGenreGroup("Genres", mergedGenreLabels(pools), feeds = pools.map { it.name }))
+            publish(if (hasAniList) merged + tagsGroup() else merged)
+            if (hasAniList && homePreferences.isPopularTagsStale()) fetchTags()
             return
         }
         val hasAniList = pools.any { it.source == HomeSource.ANILIST }

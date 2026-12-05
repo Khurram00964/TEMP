@@ -253,7 +253,10 @@ fun HomeScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val trending by viewModel.trending.collectAsState()
     val continueWatching by viewModel.continueWatching.collectAsState()
-    val airsToday by viewModel.airsToday.collectAsState()
+    val allAirsToday by viewModel.airsToday.collectAsState()
+    // ROUND 190 (the user's order): the Home page setting turns the section off.
+    val airsTodayEnabled by viewModel.airsTodayEnabled.collectAsState()
+    val airsToday = if (airsTodayEnabled) allAirsToday else emptyList()
     val suggestedToken by viewModel.suggestedRefreshToken.collectAsState()
     val fieldCovers by viewModel.fieldCovers.collectAsState()
     // ROUND 186 (CHUNK 3): the home data system - the merged chips, the
@@ -1791,6 +1794,26 @@ private fun HomeAirsRow(
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
             .defaultMinSize(minHeight = 44.dp)
+            // ROUND 190 ("the one which is going to be released next will have a
+            // background to itself"): the next release is a CARD - its own tinted
+            // panel with an accent outline - not just a glow on the time node.
+            .clip(AirsRowShape)
+            .background(
+                if (isNext && !item.released) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                } else {
+                    Color.Transparent
+                },
+            )
+            .border(
+                width = 1.dp,
+                color = if (isNext && !item.released) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                } else {
+                    Color.Transparent
+                },
+                shape = AirsRowShape,
+            )
             .clip(AirsRowShape)
             .clickable(onClick = onClick),
     ) {

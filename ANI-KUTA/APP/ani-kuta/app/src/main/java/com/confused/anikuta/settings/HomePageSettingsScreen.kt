@@ -74,6 +74,7 @@ import com.confused.anikuta.settings.search.rememberSettingsAnchorScroll
 import org.koin.compose.koinInject
 import com.confused.anikuta.core.designsystem.theme.screenBackground
 import com.confused.anikuta.core.designsystem.theme.headerScrim
+import androidx.compose.material3.Switch
 
 /**
  * ROUND 186 (CHUNK 3 - the home data system): Settings -> Home page.
@@ -105,6 +106,7 @@ fun HomePageSettingsScreen(
     val sources by homePreferences.selectedSourcesFlow.collectAsState()
     val enabledSources by searchPreferences.enabledDataSourcesFlow.collectAsState()
     val airsSource by homePreferences.airsSource.collectAsState()
+    val airsTodayEnabled by homePreferences.airsTodayEnabled.collectAsState()
     val simklPreferences = koinInject<SimklPreferences>()
     val context = LocalContext.current
 
@@ -290,6 +292,37 @@ fun HomePageSettingsScreen(
                                         )
                                     }
                                 }
+                            }
+                        }
+                    }
+                    // ROUND 190 (the user's order): the section's own switch.
+                    item {
+                        SettingsCard {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Show Airs today",
+                                        fontFamily = RobotoFamily,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = "The airing timeline on the home page.",
+                                        fontFamily = RobotoFamily,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(
+                                    checked = airsTodayEnabled,
+                                    onCheckedChange = { homePreferences.setAirsTodayEnabled(it) },
+                                )
                             }
                         }
                     }

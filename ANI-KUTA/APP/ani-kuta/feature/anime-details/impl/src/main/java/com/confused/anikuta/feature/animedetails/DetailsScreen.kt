@@ -1156,7 +1156,18 @@ fun DetailsScreen(
     }
 
     // D-223: wrap the body in the adaptive scheme (null → the app's global).
-    MaterialTheme(colorScheme = adaptiveColorScheme ?: MaterialTheme.colorScheme) {
+    // ROUND 190: the page keeps its cover accent, but while a colored
+    // background is on the GROUND is the app's (the first screen's) - the
+    // page-tinted background cut the page off from everything else.
+    val appScheme = MaterialTheme.colorScheme
+    val pageScheme = (adaptiveColorScheme ?: appScheme).let { scheme ->
+        if (com.confused.anikuta.core.designsystem.theme.LocalBackgroundStyle.current == com.confused.anikuta.core.designsystem.theme.BackgroundStyle.NORMAL) {
+            scheme
+        } else {
+            scheme.copy(background = appScheme.background, surface = appScheme.surface)
+        }
+    }
+    MaterialTheme(colorScheme = pageScheme) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
