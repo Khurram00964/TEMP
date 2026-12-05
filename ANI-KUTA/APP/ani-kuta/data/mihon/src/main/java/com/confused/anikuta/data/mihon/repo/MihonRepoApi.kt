@@ -1,5 +1,7 @@
 package com.confused.anikuta.data.mihon.repo
 
+@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+
 import com.confused.anikuta.core.common.Logger
 import com.confused.anikuta.data.mihon.model.MihonExtension
 import kotlinx.coroutines.Dispatchers
@@ -14,7 +16,6 @@ import okhttp3.Request
 import java.io.ByteArrayInputStream
 import java.util.zip.GZIPInputStream
 
-@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 
 /**
  * Fetches and parses Mihon extension repo indexes (ROUND 209, Part B).
