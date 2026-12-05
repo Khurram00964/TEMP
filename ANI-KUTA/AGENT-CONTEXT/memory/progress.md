@@ -2414,3 +2414,14 @@ Run **40000778322** (head 2a99ca40): **GREEN — VERIFIED** (queried via the API
 - **THE BUILD:** the single-ABI arm64 workflow (round 200) re-dispatched on the branch -> run 47546730319 SUCCESS, artifact `ani-kuta-v1.1.9-arm64-v8a-test` (50,107,612 bytes). NOT published.
 - **THE PROFESSIONAL SET RE-BUILT (the user's order, same head a2da9264):** run **47549791073 SUCCESS** - artifact `ani-kuta-v1.1.9-release-allabi` (615,951,107 bytes: the five signed APKs + sums + ZIP); the arm64-only test artifact from the same head is run 47546730319 (`ani-kuta-v1.1.9-arm64-v8a-test`, 50 MB). Neither published.
 - **WHAT TO EXPECT ON THE DEVICE:** the upgrade no longer throws. If a QUERY later names a missing column/table, the logcat will carry `skipped a non-fatal schema statement (...)` lines naming it - the next fix is then a one-line probe for that column.
+
+## Round 202 (2026-12-05) - THE TWO-BUILD MIGRATION ISOLATION TEST (the user's order: update over the v1.1.8-era DEBUG build)
+- **THE IDEA:** rebuild the v0.4.20 database (the DEBUG build of the exact v1.1.8 head, schema 139) on the debug signing line, then update over it with the same v1.1.9 code - isolating the migration from the release signing / install path.
+- **THE FACTS FOUND:** the professional v1.1.8 head = `efcccf24` (2026-09-19) = the debug tag **v0.4.20** (versionCode 85, the same `.sqm` set 1,2,113..138 -> schema 139) - NOT published on TEMP. The v1.1.8-era debug build's package is `com.confused.anikuta`; today's debug build adds `.debug`, so they would NOT chain.
+- **THE TOOL (new):** `.github/workflows/test-debug-arm64.yml` - dispatch from main with `inputs.ref=<tag|branch|sha>`; builds the DEBUG variant (`assembleDebug`) of any tree, verifies arm64-only + the signature, uploads one artifact. Nothing published.
+- **THE TWO BUILDS:**
+  - `ani-kuta-v0.4.20-debug-arm64-v8a-test` (51.2 MB) - run 47551309620 - the v1.1.8-era tree (pushed as the branch `test/v0.4.20`, no tag, no release).
+  - `ani-kuta-v1.1.9-debug-arm64-v8a-test` (51.6 MB) - run 47552201806 - the v1.1.9 code from the branch `test/1.1.9-nosuffix` (release/1.1.9 with `applicationIdSuffix = ".debug"` removed for THIS TEST ONLY) - same package id `com.confused.anikuta`, versionCode 10109, debug-signed, so it installs OVER build 1.
+- **THE TEST SEQUENCE (for the user):** uninstall the current app -> install v0.4.20 -> open it, add/play something -> install v1.1.9 over it -> it must open with that data.
+- **WHAT THE OUTCOME MEANS:** success = the schema-139 migration is sound and the professional failure is specific to their real database/install (then the professional logcat names it); failure = reproducible on the debug line and the next logcat fixes it directly.
+- **NOTE:** a third artifact with the same v1.1.9 debug name exists (run 47551324804) - that one KEEPS the `.debug` suffix and does NOT chain; the test build is 47552201806.
