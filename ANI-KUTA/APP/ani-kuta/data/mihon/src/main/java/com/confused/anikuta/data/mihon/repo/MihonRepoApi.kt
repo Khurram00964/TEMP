@@ -225,6 +225,7 @@ class MihonRepoApi(
 
     // ── Wire DTOs ──────────────────────────────────────────────────────────
 
+} // end class MihonRepoApi
     /**
      * The modern store index (verified against the live Keiyoushi index.pb):
      * name(1), badgeLabel(2), signingKey(3), contact(4), iconUrl(5),
@@ -299,15 +300,3 @@ private data class LegacySource(
     val baseUrl: String,
 )
 
-} // end class MihonRepoApi
-
-/** The verification verdict for a candidate repo URL (the add-repo dialog). */
-sealed interface MihonRepoVerification {
-    data class Ok(
-        val repo: MihonRepo,
-        val entryCount: Int,
-        val signingKey: String,
-    ) : MihonRepoVerification
-
-    data class Error(val message: String) : MihonRepoVerification
-}
