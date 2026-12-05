@@ -1,0 +1,117 @@
+# ROUND 202 (the user's order: diagnose the professional update on the DEBUG
+# signing line): builds the DEBUG variant of ANY ref as ONE arm64-v8a APK -
+# debug-signed with the committed debug keystore, so the two test builds
+# install over EACH OTHER (a release-signed build cannot do that over a debug
+# one).
+#
+# Dispatch from main, passing the tree to build in `ref`:
+#   - ref = v0.4.20        -> the debug build of the v1.1.8-era code (schema 139)
+#   - ref = release/1.1.9  -> the debug build of the v1.1.9 code
+# Nothing is published; the output is one workflow artifact per dispatch.
+name: Test Debug (arm64-v8a)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Git ref to build (tag, branch or SHA)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-debug-arm64-${{ inputs.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ANI-KUTA/APP/ani-kuta
+    steps:
+      - name: Checkout the requested ref
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+        with:
+          min-wrapper-count: 1
+          allow-snapshots: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Read the version from the tree
+        working-directory: .
+        run: |
+          set -e
+          CONFIG=ANI-KUTA/APP/ani-kuta/build-logic/src/main/kotlin/anikuta/buildlogic/AndroidConfig.kt
+          VERSION_NAME=$(grep -oP 'versionName = "\K[^"]+' "$CONFIG" | head -1)
+          VERSION_CODE=$(grep -oP 'versionCode = \K[0-9]+' "$CONFIG" | head -1)
+          echo "tree version: $VERSION_NAME ($VERSION_CODE)"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+
+      - name: Build the DEBUG APK (arm64 only - the default filters)
+        run: ./gradlew assembleDebug
+
+      - name: Locate + ABI gate
+        run: |
+          set -e
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          if [ ! -f "$APK" ]; then
+            echo "::error::Missing $APK"
+            ls -R app/build/outputs/apk/debug/ 2>/dev/null || true
+            exit 1
+          fi
+          got=$(unzip -Z1 "$APK" | grep -E '^lib/[^/]+/' | cut -d'/' -f2 | sort -u | tr '\n' ' ' | sed 's/ *$//')
+          echo "ABIs in $APK: [$got]"
+          if [ "$got" != "arm64-v8a" ]; then
+            echo "::error::expected exactly [arm64-v8a], got [$got]"
+            exit 1
+          fi
+          echo "APK=$APK" >> "$GITHUB_ENV"
+
+      - name: Signature gate (apksigner)
+        run: |
+          set -e
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          if ! "$APKSIGNER" verify --print-certs "$APK" > /tmp/certs.txt 2>&1; then
+            echo "::error::apksigner verification FAILED."
+            cat /tmp/certs.txt || true
+            exit 1
+          fi
+          grep -E "certificate DN" /tmp/certs.txt || { echo "::error::no cert lines"; exit 1; }
+
+      - name: Stage + upload
+        run: |
+          set -e
+          STAGE=/tmp/anikuta-dbg
+          rm -rf "$STAGE" && mkdir -p "$STAGE"
+          cp "$APK" "$STAGE/ani-kuta-v${VERSION_NAME}-debug-arm64-v8a.apk"
+          ( cd "$STAGE" && sha256sum *.apk > SHA256SUMS.txt )
+          cat "$STAGE/SHA256SUMS.txt"
+          echo "STAGE=$STAGE" >> "$GITHUB_ENV"
+
+      - name: Upload the APK (workflow artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ani-kuta-v${{ env.VERSION_NAME }}-debug-arm64-v8a-test
+          path: |
+            /tmp/anikuta-dbg/*.apk
+            /tmp/anikuta-dbg/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
