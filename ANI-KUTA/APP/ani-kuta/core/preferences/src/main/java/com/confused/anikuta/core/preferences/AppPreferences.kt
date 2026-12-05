@@ -71,6 +71,26 @@ class AppPreferences(private val store: PreferenceStore) {
         enabledExtensions = enabledExtensions - pkgName
     }
 
+    // ── ROUND 209 (Part B): the Mihon enabled set ──
+    // A SEPARATE key from enabled_extensions on purpose: the two ecosystems'
+    // enable sets must never alias (a package name could theoretically exist
+    // in both; more importantly the backup/restore semantics stay honest per
+    // ecosystem, exactly like their separate trust keys).
+    var enabledMihonExtensions: Set<String>
+        get() = store.getStringSet(KEY_ENABLED_MIHON_EXTENSIONS, emptySet())
+        set(value) = store.putStringSet(KEY_ENABLED_MIHON_EXTENSIONS, value)
+
+    fun isMihonExtensionEnabled(pkgName: String): Boolean = pkgName in enabledMihonExtensions
+
+    fun enableMihonExtension(pkgName: String) {
+        enabledMihonExtensions = enabledMihonExtensions + pkgName
+    }
+
+    fun disableMihonExtension(pkgName: String) {
+        enabledMihonExtensions = enabledMihonExtensions - pkgName
+    }
+
+
     // ── D-236: Details page background customization ──
 
     /**
@@ -166,6 +186,7 @@ class AppPreferences(private val store: PreferenceStore) {
         private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed" // D-403: the wizard flag
         private const val KEY_LAST_DB_MAINTENANCE = "last_db_maintenance_at" // ROUND 163: the daily prune throttle
         private const val KEY_ENABLED_EXTENSIONS = "enabled_extensions"
+        private const val KEY_ENABLED_MIHON_EXTENSIONS = "enabled_mihon_extensions"
         // D-236: Details page background customization.
         private const val KEY_DETAILS_BANNER_TINT = "details_banner_tint"
         private const val KEY_DETAILS_BG_SOURCE = "details_bg_source"

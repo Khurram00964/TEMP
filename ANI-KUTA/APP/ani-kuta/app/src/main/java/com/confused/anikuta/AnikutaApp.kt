@@ -179,6 +179,7 @@ class AnikutaApp : com.lagradost.cloudstream3.CloudStreamApp(),
                 adsModule,  // D-272: smart-link ad system
                 com.confused.anikuta.core.torrent.di.torrentModule,  // Round 143 (D-858): the torrent engine
                 extensionModule,
+                com.confused.anikuta.data.mihon.mihonModule,  // ROUND 209 (Part B): the Mihon manga ecosystem
                 cloudstreamModule,  // Task 41: CloudStream extension system (doc 23)
                 csWatchModule,  // Task 52 (round 12): the CS watch screen (playback port)
                 playerModule,

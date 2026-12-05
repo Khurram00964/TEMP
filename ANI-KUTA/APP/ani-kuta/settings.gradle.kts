@@ -64,7 +64,8 @@ include(":core:torrent")  // Round 143 (D-858): the embedded torrent engine (Tor
 
 // ── :data ──
 include(":data:extension")
-include(":data:cloudstream")  // CloudStream V2: extension system runtime (loader/manager/repos/bridge)
+include(":data:cloudstream")
+include(":data:mihon")  // ROUND 209 (Part B): the Mihon manga extension ecosystem (loader/manager/repos/trust)  // CloudStream V2: extension system runtime (loader/manager/repos/bridge)
 
 // ── :feature (api/impl split per Nav3 Pattern B) ──
 include(":feature:anime-browse:api")

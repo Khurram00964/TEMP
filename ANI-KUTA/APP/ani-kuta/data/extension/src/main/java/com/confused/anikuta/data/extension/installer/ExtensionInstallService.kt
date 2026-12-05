@@ -98,10 +98,20 @@ class ExtensionInstallService : Service() {
                 // (→ loadAll re-scan), but the user-DENIED (Idle) and FAILURE
                 // (Error) paths fire NOTHING — without this the install state
                 // sticks on "Installing" in the UI forever.
+                // ROUND 209 (Part B): the result goes to the OWNING ecosystem's
+                // manager. The anime manager answers for its packages; the
+                // Mihon manager for its own (dispatched temp files are named
+                // mihon-ext-*). Each manager completes only ITS pending map,
+                // so reporting to both is safe - and a package installed by
+                // one ecosystem's flow never leaves the other's row spinning.
                 runCatching {
-                    org.koin.core.context.GlobalContext.get()
-                        .get<com.confused.anikuta.data.extension.manager.ExtensionManager>()
+                    val koin = org.koin.core.context.GlobalContext.get()
+                    koin.get<com.confused.anikuta.data.extension.manager.ExtensionManager>()
                         .onInstallResult(pkgName, result)
+                    runCatching {
+                        koin.get<com.confused.anikuta.data.mihon.manager.MihonExtensionManager>()
+                            .onInstallResult(pkgName, result)
+                    }
                 }.onFailure { reportErr ->
                     Logger.w(TAG) { "Could not report install result for $pkgName: ${reportErr.message}" }
                 }

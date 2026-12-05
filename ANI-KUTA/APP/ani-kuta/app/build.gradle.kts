@@ -197,6 +197,7 @@ dependencies {
     // Data modules
     implementation(project(":data:extension"))
     implementation(project(":data:cloudstream"))  // CloudStream V2: extension system runtime
+    implementation(project(":data:mihon"))  // ROUND 209 (Part B): the Mihon manga ecosystem
     // ROUND 97 (D-663): the app's MainActivity subclasses the compat layer's
     // com.lagradost.cloudstream3.MainActivity (the plugin-visible activity anchor).
     implementation(project(":core:cloudstream-api"))
