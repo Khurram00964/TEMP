@@ -1,9 +1,15 @@
 # HANDOFF — ROUND 203 (2026-12-06): the professional v1.1.9 upgrade — ANALYSIS DONE, ONE FIX PENDING
 
-> **State: NOTHING about the professional v1.1.9 is published. The app code is
-> UNCHANGED since round 201 except the round-202 TEST-ONLY branches.** The next
-> step is a two-line gate in `DatabaseDriverFactory` (exact edit in §5).
-> Read §1 → §5 before touching anything.
+> **⚠ SUPERSEDED BY ROUND 205 (2026-12-06) — READ THIS FIRST:** the §5 fix is
+> **APPLIED** (`9c358d0e` on main, cherry-picked `eaa5d3f8` on `release/1.1.9`),
+> the graceful startup-failure screen is in, debug **v1.1.134/10234 is LIVE**,
+> and **the user device-tested the signed arm64 APK over the official v1.1.8 —
+> it opened clean with everything intact.** The official all-ABI set is BUILT
+> (run 47566954949, 587 MB); publication awaits the user's download of that
+> artifact + their fresh PAT (saved to the vault and verified 200 as
+> Confused-Creature-180). The analysis below remains the evidence record.
+> **State at writing (round 203): NOTHING about the professional v1.1.9 is published. The app code is
+> UNCHANGED since round 201 except the round-202 TEST-ONLY branches.**
 
 ---
 

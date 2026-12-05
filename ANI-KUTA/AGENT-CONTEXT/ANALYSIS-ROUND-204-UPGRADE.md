@@ -1,6 +1,10 @@
 # ROUND 204 ANALYSIS (2026-12-06): the professional v1.1.8 → v1.1.9 upgrade —
 # independently re-verified before any fix is applied
 
+> **⚠ RESOLVED (round 205):** the §6 fix is applied and device-verified over
+> the official v1.1.8 (clean open, data intact). This document stands as the
+> evidence record.
+>
 > **Order honoured:** deep independent re-analysis, docs only, NO code change,
 > NO build, NO publication. This document re-derives the round-203 conclusions
 > from the raw refs (not from memory), audits for OTHER risks, and ends with
