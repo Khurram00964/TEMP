@@ -249,3 +249,36 @@ every screen looks like the first screen; the settings switch turns it off.
 The welcome screen's ELEMENT styling (its glass feature rows) is not carried
 to the other screens - only its ground and its light. That is a separate,
 screen-by-screen design pass.
+
+## 10. ROUND 191 - the v1.1.126 device report: THE BLOCKS + THE SEAMS
+
+**The report:** the ground is right now; the ELEMENTS are not. The first
+screen's three blocks (its glass, its transparency) must be learned and
+applied across the whole app - the wizard's blocks, the back arrow, the Later
+button, the bottom bar, the library's top buttons, the More rows. Every
+header still read as a separate strip ("a distinct split"), on library,
+search, More and details.
+
+### The first screen's block recipe (measured from its code)
+
+`OnboardingWelcomeDetailRow`: a Surface of white at 6%, a 1dp white-at-10%
+hairline, radius 14; an icon tile of the accent at 18%.
+
+### What changed
+
+| Piece | As built |
+|---|---|
+| Every card | `AnikutaTheme`: under the ambient ground the scheme's card surfaces (`surfaceVariant`, `surfaceContainer`, `...High`, `...Highest`) become a white wash at 4-10% - the bottom bar, the More rows, the settings cards, the library buttons and every pill change TOGETHER, at the theme level. Normal keeps the opaque surfaces |
+| The wizard | `glassPanel` / `glassBorder` (theme tokens = the recipe above; the opaque scheme surface under Normal, a black wash on a light background) on its glass panels, the back arrow and the Later button |
+| The seams - the real cause | the field varies LEFT TO RIGHT (the glow sits upper right), so a header painted in ONE sampled colour can never match it: a flat patch always shows its edge. ROUNDS 189-190 both sampled a single colour |
+| The seams - the fix | a `FieldProbe` paints the REAL field at a node's own place on screen (the painter's own formula, the node's window position). `Modifier.fieldFill()` puts it behind the collapsing header, the search top bar and the library header; `ScrollBlurOverlay` paints it and fades ITSELF out (a destination-in mask on an offscreen layer). Seamless by construction |
+| The price, paid on purpose | the field is STATIC per screen now (it crossfades between screens). A moving field would make any painted copy drift out of match |
+| Airs today | the pulsing glow on the time node is gone (the row's card from round 190 is the highlight; the pill takes a fixed wash); "Show Airs today" off hides the heading and the Schedule button too |
+
+### Still open
+
+- A pinned bar that paints neither `background` nor a card surface keeps its
+  own colour (e.g. the bottom bar's active-pill `bgColor`) - report any that
+  still read solid.
+- The field does not drift continuously any more. If motion within a screen
+  is wanted again, the probe must become per-frame exact first.
