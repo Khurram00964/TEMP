@@ -73,7 +73,7 @@ class SqlDelightWatchProgressStore(
         }
     }
 
-    private fun saveLockedBody(episodeKey: String, progress: WatchProgress, threshold: Double, now: Long) {
+    private fun saveLockedBody(episodeKey: String, progress: WatchProgress, threshold: Float, now: Long) {
         val existing = database.watchQueries.getWatchProgress(episodeKey).executeAsOneOrNull()
         val autoMarkSuppressed = existing?.auto_mark_suppressed?.toInt() == 1
         val userMarkedWatched = existing?.user_marked_watched?.toInt() == 1
