@@ -213,6 +213,13 @@ dependencies {
     implementation(project(":feature:anime-search:impl"))
     implementation(project(":feature:extensions-settings:api"))
     implementation(project(":feature:extensions-settings:impl"))
+    // ROUND 209 (Parts C-E): the manga home/details/reader surfaces.
+    implementation(project(":feature:manga-browse:api"))
+    implementation(project(":feature:manga-browse:impl"))
+    implementation(project(":feature:manga-details:api"))
+    implementation(project(":feature:manga-details:impl"))
+    implementation(project(":feature:manga-read:api"))
+    implementation(project(":feature:manga-read:impl"))
     implementation(project(":feature:download"))
     // D-403 (round 28): the onboarding setup wizard — the first-run destination.
     implementation(project(":feature:onboarding"))

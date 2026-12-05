@@ -73,7 +73,10 @@ import com.confused.anikuta.core.designsystem.theme.AccentPreset
 import com.confused.anikuta.core.designsystem.theme.AnikutaTheme
 import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import com.confused.anikuta.core.navigation.NavKey
-import com.confused.anikuta.feature.animebrowse.AnimeBrowseKey
+import com.confused.anikuta.feature.animebrowse
+import com.confused.anikuta.feature.mangabrowse.MangaBrowseKey
+import com.confused.anikuta.feature.mangadetails.MangaDetailsKey
+import com.confused.anikuta.feature.mangaread.MangaReaderKey.AnimeBrowseKey
 import com.confused.anikuta.feature.animebrowse.HomeCatalogKey
 import com.confused.anikuta.feature.animebrowse.HomeCatalogScreen
 import com.confused.anikuta.feature.animebrowse.HomeGenreKey
@@ -602,6 +605,8 @@ private val rootTabKeys = setOf(
     AnimeLibraryKeyImpl::class,
     AnimeSearchKey::class,
     MoreKey::class,
+    // ROUND 209 (Part C): the manga home is a root tab in manga mode.
+    com.confused.anikuta.feature.mangabrowse.MangaBrowseKey::class,
 )
 
 /**
@@ -1762,6 +1767,15 @@ fun AppRoot() {
                     }
                 }
             )
+            // ROUND 209 (Part C): the manga home root.
+            is MangaBrowseKey -> com.confused.anikuta.feature.mangabrowse.MangaHomeScreen(
+                onOpenManga = { pushKey(it) },
+                onOpenExtensions = { pushKey(com.confused.anikuta.feature.extensionssettings.ExtensionsSettingsKey(initialTab = "mihon")) },
+            )
+            // ROUND 209 (Part D placeholder until the details screen lands).
+            is MangaDetailsKey -> com.confused.anikuta.feature.mangadetails.MangaDetailsPlaceholder(currentKey)
+            // ROUND 209 (Part E placeholder until the reader lands).
+            is MangaReaderKey -> com.confused.anikuta.feature.mangaread.MangaReaderPlaceholder(currentKey)
             is AnimeSearchKey -> SearchScreen(
                 // ROUND 168 (Phase E): the prefill flow (the home hand-off +
                 // the see-all's data-source pre-set land with their phases).
