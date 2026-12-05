@@ -46,7 +46,12 @@ val LocalGlassSource = staticCompositionLocalOf { GlassSource(HazeState()) }
 
 /** Creates the ONE state the app provides (MainActivity). */
 @Composable
-fun rememberGlassSource(): GlassSource = androidx.compose.runtime.remember { GlassSource(rememberHazeState()) }
+fun rememberGlassSource(): GlassSource {
+    // rememberHazeState IS the remember - wrapping it in another would nest
+    // composable calls inside a non-composable lambda.
+    val state = rememberHazeState()
+    return androidx.compose.runtime.remember(state) { GlassSource(state) }
+}
 
 /** Attach to the app's content root - everything a glass surface may show through. */
 @Composable
