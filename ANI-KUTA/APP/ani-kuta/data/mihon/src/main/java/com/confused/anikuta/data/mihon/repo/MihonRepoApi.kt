@@ -299,6 +299,8 @@ private data class LegacySource(
     val baseUrl: String,
 )
 
+} // end class MihonRepoApi
+
 /** The verification verdict for a candidate repo URL (the add-repo dialog). */
 sealed interface MihonRepoVerification {
     data class Ok(
