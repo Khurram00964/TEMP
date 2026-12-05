@@ -544,8 +544,23 @@ object AndroidConfig {
     // duplicate; the DB row is repaired if it was missing the file).
     // Also: SubtitleEngine.guessExtension gained .ttml (MPV detects external
     // sub formats by extension).
-    const val versionCode = 10226
-    const val versionName = "1.1.126"
+    const val versionCode = 10227
+    const val versionName = "1.1.127"
+    // ROUND 191 (v1.1.127): THE v1.1.126 DEVICE REPORT + THE EXTENSION FIX.
+    // - CloudStream extensions: "Load Failure - NoSuchFieldError: No field
+    //   $stable ... in class ...plugins.Plugin" is fixed at the source - the
+    //   clean-room Plugin and BasePlugin now declare upstream's Compose
+    //   stability marker (a public static Int, value 8).
+    // - The first screen's block recipe everywhere: under a colored
+    //   background every card surface is its glass (a white wash at 4-10%),
+    //   so the bottom bar, the More rows, the settings cards and the library
+    //   buttons change together; the wizard's panels, back arrow and Later
+    //   button wear the exact recipe through the glassPanel/glassBorder tokens.
+    // - No more header seams: a header paints the REAL background at its own
+    //   place (the collapsing header, the search top bar, the library
+    //   header), and the scroll fade paints the field and fades itself out.
+    // - Airs today: the pulsing glow on the time is gone; "Show Airs today"
+    //   off now hides the heading and the Schedule button too.
     // ROUND 190 (v1.1.126): THE v1.1.125 DEVICE REPORT.
     // - The first screen's ground everywhere: under a colored background the
     //   dark scheme's background becomes the welcome screen's own near-black
