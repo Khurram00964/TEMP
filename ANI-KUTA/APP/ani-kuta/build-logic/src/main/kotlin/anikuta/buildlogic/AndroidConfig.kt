@@ -544,8 +544,18 @@ object AndroidConfig {
     // duplicate; the DB row is repaired if it was missing the file).
     // Also: SubtitleEngine.guessExtension gained .ttml (MPV detects external
     // sub formats by extension).
-    const val versionCode = 10231
-    const val versionName = "1.1.131"
+    const val versionCode = 10232
+    const val versionName = "1.1.132"
+    // ROUND 196 (v1.1.132): THE v1.1.131 DEVICE REPORT - THE GLASS, REBUILT.
+    // - At 0.92 over the blur library the panels went FULLY transparent: the
+    //   library's effect never painted in this composition, so the tint had no
+    //   floor at all.
+    // - Modifier.glass now paints the EXACT background field at the node's
+    //   place (opaque paint that hides the scrolled content), then the panel
+    //   tint at 0.88 over it - the glow shows through, so the panel reads
+    //   translucent like the welcome screen's blocks - then the hairline.
+    //   No layer depends on the blur library: never a hole, never dead flat.
+    // - Normal keeps its exact historical fill.
     // ROUND 195 (v1.1.131): THE v1.1.130 DEVICE REPORT - THE GLASS, DONE RIGHT.
     // - Slightly translucent, the target: the tint is 0.92 with the blur under
     //   it (0.60 read as transparent, 1.0 as dead flat). What shows through is
