@@ -58,21 +58,34 @@ fun rememberGlassSource(): GlassSource {
 fun Modifier.glassSource(): Modifier = hazeSource(LocalGlassSource.current.state)
 
 /**
- * A glass surface: the backdrop, blurred and tinted.
+ * A glass surface - FROSTED OVER OUR OWN BACKGROUND.
  *
- * @param fallback the opaque fill used under NORMAL (so the historical look is
- *                 exact) and as the tint's base under an ambient style.
- * @param blurRadius how much of the backdrop is blurred (the first screen's
- *                   blocks sit at a modest radius - a frosted pane, not fog).
- * @param border draws the first screen's 1dp hairline (glassBorder) on an
- *               ambient style; a no-op under NORMAL (falls back to the
- *               fallback fill exactly as before).
- * @param tintAlpha the tint's opacity. THREE device reports set it: 0.60 read as
- *                  "transparent" (40% of the scrolling content straight through),
- *                  1.0 as "not translucent at all". **0.92** is the target - a
- *                  slight show-through, and since the backdrop is blurred
- *                  underneath, what shows is vague colour, never readable
- *                  content. 1f stays available as fully solid.
+ * The history matters here, because the device reports pin the target:
+ * 0.60 tint read as "transparent" (content straight through), 1.00 as "not
+ * translucent at all", and a 0.92 tint over the blur library went FULLY
+ * transparent on device - the library's effect never painted in this
+ * composition, so the tint had no floor at all.
+ *
+ * So the fill is built from the ONE mechanism proven on the device: THE
+ * BACKGROUND FIELD ITSELF (the same analytic painter the app root draws, at
+ * this node's own place - `rememberFieldProbe`). A glass panel is:
+ *
+ *   1. the exact field at the node's position  -> what is behind the panel is
+ *      the BACKGROUND, never the scrolled content (the field is opaque paint
+ *      over it);
+ *   2. the panel's tint at [tintAlpha] over it -> the field's glow shows
+ *      through by (1 - tintAlpha), so the panel reads TRANSLUCENT against the
+ *      background exactly like the welcome screen's blocks do;
+ *   3. the first screen's 1dp hairline.
+ *
+ * No layer depends on the blur library, so a panel can never be a hole and
+ * can never be dead flat. (The haze dependency remains available for the day
+ * a real backdrop blur is wanted; it is not on this path - see round 196.)
+ *
+ * @param fallback the panel's colour: under NORMAL it IS the fill (the exact
+ *                 historical look); under an ambient style it is the tint.
+ * @param tintAlpha the tint over the field (0.88 = a visible glow through it).
+ * @param border draws the hairline.
  */
 @Composable
 fun Modifier.glass(
@@ -80,33 +93,25 @@ fun Modifier.glass(
     fallback: Color,
     blurRadius: Dp = 24.dp,
     border: Boolean = true,
-    tintAlpha: Float = 0.92f,
+    tintAlpha: Float = 0.88f,
 ): Modifier {
-    val ambient = LocalBackgroundStyle.current != BackgroundStyle.NORMAL
-    if (!ambient) {
+    if (LocalBackgroundStyle.current == BackgroundStyle.NORMAL) {
         return this.background(fallback, shape)
     }
-    // The floor: an OPAQUE fill painted by us, so a glass panel can never
-    // depend on the blur library's internal draw order to hide its backdrop
-    // (round 193's device report: the bar and the More rows read transparent).
-    // A caller that WANTS a frosted pane passes tintAlpha < 1f: only then does
-    // the blur take over the fill (and the opaque floor is skipped, since it
-    // would defeat it).
-    var m = if (tintAlpha >= 1f) {
-        this.background(fallback, shape)
+    val probe = rememberFieldProbe()
+    val tint = fallback.copy(alpha = tintAlpha)
+    val base = if (probe != null) {
+        this
+            .then(probe.position)
+            .drawBehind {
+                // The field first (opaque - it hides the content behind the
+                // panel), then the tint over it: the glow shows through.
+                drawRect(with(probe) { brush(0.5f) })
+                drawRect(tint)
+            }
     } else {
-        this.hazeEffect(
-            state = LocalGlassSource.current.state,
-            style = HazeStyle(
-                backgroundColor = fallback.copy(alpha = tintAlpha),
-                tints = listOf(HazeTint(MaterialTheme.colorScheme.glassBorder.copy(alpha = 0.35f))),
-                blurRadius = blurRadius,
-                noiseFactor = 0f,
-            ),
-        )
+        // No field available (outside the app root): never a hole.
+        this.background(fallback, shape)
     }
-    if (border) {
-        m = m.border(1.dp, MaterialTheme.colorScheme.glassBorder, shape)
-    }
-    return m
+    return if (border) base.border(1.dp, MaterialTheme.colorScheme.glassBorder, shape) else base
 }
