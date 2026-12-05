@@ -544,8 +544,19 @@ object AndroidConfig {
     // duplicate; the DB row is repaired if it was missing the file).
     // Also: SubtitleEngine.guessExtension gained .ttml (MPV detects external
     // sub formats by extension).
-    const val versionCode = 10232
-    const val versionName = "1.1.132"
+    const val versionCode = 10233
+    const val versionName = "1.1.133"
+    // ROUND 197 (v1.1.133): THE v1.1.132 DEVICE REPORT - THE PANELS, SETTLED.
+    // - The glass/blur is retired (the user's call): Modifier.glass is ONE
+    //   solid colour - the card surface pulled 6% toward the accent - plus the
+    //   first screen's hairline. No blur, no field paint, no transparency; the
+    //   corners follow the shape (round 196's field paint was a rectangle under
+    //   a rounded clip). Normal keeps its exact historical fill.
+    // - The haze dependency and all its wiring are REMOVED.
+    // - THE PROFESSIONAL-RELEASE PRE-FLIGHT: the v1.1.8 professional line's DB
+    //   is schema 139; this head is 8. A downgrade previously threw on the
+    //   first open. onDowngrade now logs and runs the additive column probes
+    //   instead of throwing.
     // ROUND 196 (v1.1.132): THE v1.1.131 DEVICE REPORT - THE GLASS, REBUILT.
     // - At 0.92 over the blur library the panels went FULLY transparent: the
     //   library's effect never painted in this composition, so the tint had no
