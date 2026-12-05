@@ -561,15 +561,27 @@ private fun OnboardingPrimaryCta(
                 // if-else against Modifier.background's two overloads.)
                 .background(
                     if (neutral) {
-                        SolidColor(MaterialTheme.colorScheme.glassPanel)
+                        SolidColor(Color.Transparent)
                     } else {
                         Brush.linearGradient(listOf(accent, accentDark))
+                    },
+                )
+                // ROUND 195: the neutral Later / skip pill is the same glass as
+                // the blocks above it (tint + blur + hairline), not a flat pill.
+                .then(
+                    if (neutral) {
+                        Modifier.glass(
+                            shape = RoundedCornerShape(50),
+                            fallback = MaterialTheme.colorScheme.glassPanel,
+                        )
+                    } else {
+                        Modifier
                     },
                 )
                 .border(
                     width = 1.dp,
                     color = if (neutral) {
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        MaterialTheme.colorScheme.glassBorder
                     } else {
                         Color.Transparent
                     },
