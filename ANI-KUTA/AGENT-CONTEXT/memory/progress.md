@@ -2361,3 +2361,14 @@ Run **40000778322** (head 2a99ca40): **GREEN — VERIFIED** (queried via the API
 - **THE CI:** one gate - a missing `drawBehind` import (the same family as the rest; the app's verify greps now catch the file content, but imports still only fail at compile).
 - **THE RELEASE:** v1.1.132/10232 LIVE (the bump 5916b261; the release + the arm64 debug APK confirmed). NOT device-tested.
 - **STILL OPEN:** the library settings section; the search sheets; the details 3-dot menu; the PLAYER chrome in both players; the professional release v1.1.9 (awaiting the go + the user's official-repo PAT).
+
+## Round 197 (2026-12-05) - THE v1.1.132 DEVICE REPORT: THE PANELS SETTLED + THE PROFESSIONAL COMPATIBILITY AUDIT (v1.1.133/10233)
+- **THE USER'S CALL:** "leave the glass effect or blur effect behind... go with the normal one... a normal color, but slightly tinted towards the accent one." Cause of the last look: round 196's fill painted the field as a RECTANGLE under a rounded clip (the "sharp corners") over a translucent tint (the "not proper background").
+- **THE BUILD:** `Modifier.glass` = ONE solid fill: the card surface pulled 6% toward the accent + the hairline; Normal = the exact historical fill. The haze dependency, its `GlassSource` state, the root wiring and the imports are all REMOVED (the classpath is honest again).
+- **THE PROFESSIONAL PRE-FLIGHT (the user asked for a compatibility check) - A REAL BLOCKER WAS FOUND AND GUARDED:**
+  - The professional v1.1.8 tag (2026-09-19, versionCode 10108) shipped `.sqm` 1, 2, 113..138 -> **schema version 139**. This head derives schema **8** (7.sqm + 1).
+  - With no `onDowngrade` override, Android's default THROWS ("Can't downgrade database from version 139 to 8") inside the driver's open -> a professional install updating to the next professional build would crash-loop before any frame (same class as v1.1.113-116, different cause).
+  - FIX: `onDowngrade` logs and runs `migrateSchemaIfNeeded` (the additive column probes) instead of throwing; `user_version` untouched (the guard re-runs cheaply). A newer DB is a superset by shape for named-column queries.
+  - REMAINING RISK (documented, needs the user's decision): the professional line and the debug line FORKED; the probes only add COLUMNS this build expects from the DB shapes the debug line produced. A table the professional DB lacks entirely, or a NOT-NULL column added without a default, would still surface on the device - so a professional release from this head should be device-tested over an installed v1.1.8 before it is declared safe.
+- **THE RELEASE:** v1.1.133/10233 (the bump 261bcef3; Build APK green). NOT device-tested.
+- **STILL OPEN:** the library settings section; the search sheets; the details 3-dot menu; the PLAYER chrome in both players.
