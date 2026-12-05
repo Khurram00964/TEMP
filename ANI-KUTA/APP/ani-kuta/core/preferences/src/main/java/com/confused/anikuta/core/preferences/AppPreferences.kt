@@ -12,6 +12,36 @@ class AppPreferences(private val store: PreferenceStore) {
         get() = store.getString(KEY_CONTENT_MODE, "anime")
         set(value) = store.putString(KEY_CONTENT_MODE, value)
 
+    // ── ROUND 209 (Part C/H): the manga-mode shell prefs ──
+    /** Whether the manga (image) mode is enabled at all (wizard + settings). */
+    var mangaEnabled: Boolean
+        get() = store.getBoolean(KEY_MANGA_ENABLED, false)
+        set(value) = store.putBoolean(KEY_MANGA_ENABLED, value)
+
+    fun mangaEnabledFlow(): kotlinx.coroutines.flow.Flow<Boolean> =
+        store.booleanFlow(KEY_MANGA_ENABLED, false)
+
+    /**
+     * The live mode ("anime"/"manga") — the reactive twin of [contentMode]
+     * (the plain var is read once at composition; the shell reacts live).
+     */
+    fun contentModeFlow(): kotlinx.coroutines.flow.Flow<String> =
+        store.stringFlow(KEY_CONTENT_MODE, "anime")
+
+    /**
+     * Separate-vs-combined presentation: "combined" (both modes reachable
+     * in-app, one profile) vs "separate" (the launch form owns its mode;
+     * profile/manga sections stand apart). Data is ONE database either way.
+     */
+    var mangaModePresentation: String
+        get() = store.getString(KEY_MANGA_PRESENTATION, "combined")
+        set(value) = store.putString(KEY_MANGA_PRESENTATION, value)
+
+    /** Which form launched the app last ("anime"/"manga") — Part H's alias read. */
+    var launchForm: String
+        get() = store.getString(KEY_LAUNCH_FORM, "anime")
+        set(value) = store.putString(KEY_LAUNCH_FORM, value)
+
     // ── ROUND 163 (STEP-1): the daily DatabaseMaintenance throttle stamp ──
     // The last epoch-ms a maintenance pass ran; the app-open path runs the
     // sweeps when this is > 24h stale. 0 = never ran (the first open runs it).
@@ -179,6 +209,9 @@ class AppPreferences(private val store: PreferenceStore) {
 
     companion object {
         private const val KEY_CONTENT_MODE = "content_mode"
+        private const val KEY_MANGA_ENABLED = "manga_enabled"
+        private const val KEY_MANGA_PRESENTATION = "manga_presentation"
+        private const val KEY_LAUNCH_FORM = "launch_form"
         private const val KEY_TRACKING_RETENTION = "tracking_retention_days"
         private const val KEY_ANIMATIONS_ENABLED = "animations_enabled"
         private const val KEY_LOGGING_ENABLED = "logging_enabled"

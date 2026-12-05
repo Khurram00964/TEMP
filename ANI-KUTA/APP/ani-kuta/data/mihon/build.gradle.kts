@@ -14,6 +14,7 @@ dependencies {
     implementation(project(":core:preferences"))
     implementation(project(":core:provider-api"))
     implementation(project(":core:source-api"))
+    implementation(project(":data:extension"))  // ROUND 209: the shared install backend + receiver
 
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.core)

@@ -33,6 +33,7 @@ import java.util.zip.GZIPInputStream
  *
  * CORE_RULES §20: logged with tag "Anikuta:Data:Mihon:RepoApi".
  */
+@OptIn(ExperimentalSerializationApi::class)
 class MihonRepoApi(
     private val client: OkHttpClient,
     private val json: Json = Json { ignoreUnknownKeys = true },
@@ -145,7 +146,9 @@ class MihonRepoApi(
 
     // ── Modern protobuf ────────────────────────────────────────────────────
 
-    @OptIn(ExperimentalSerializationApi::class)
+    // NOTE: @OptIn is on the CLASS (below), not this function - the field
+    // accessors it reads (extensionListBytes etc.) are the members the
+    // compiler flagged; the class-level opt-in covers the whole body.
     private fun parseModern(bytes: ByteArray, baseUrl: String): FetchedIndex? {
         val raw = ungzipIfNeeded(bytes)
         val store = runCatching {

@@ -231,14 +231,14 @@ abstract class HttpSource : CatalogueSource {
      * Returns the request for resolving a page's image URL. Only called
      * when `Page.imageUrl == null`.
      */
-    protected open fun imageUrlRequest(page: Page): Request {
+    open fun imageUrlRequest(page: Page): Request {
         return GET(page.url, headers)
     }
 
     /**
      * Parses the response from the site and returns the image URL.
      */
-    protected open fun imageUrlParse(response: Response): String {
+    open fun imageUrlParse(response: Response): String {
         throw IllegalStateException("Not used")
     }
 

@@ -89,3 +89,9 @@ include(":feature:anime-history:impl")
 include(":feature:updates:api")
 include(":feature:updates:impl")
 include(":feature:debug-bubble")
+include(":feature:manga-browse:api")  // ROUND 209 (Part C): the manga home root key
+include(":feature:manga-browse:impl")  // ROUND 209 (Part C): the manga home screen
+include(":feature:manga-details:api")  // ROUND 209 (Part D): the manga details key
+include(":feature:manga-details:impl")  // ROUND 209 (Part D): the manga details screen
+include(":feature:manga-read:api")  // ROUND 209 (Part E): the reader key
+include(":feature:manga-read:impl")  // ROUND 209 (Part E): the manga reader

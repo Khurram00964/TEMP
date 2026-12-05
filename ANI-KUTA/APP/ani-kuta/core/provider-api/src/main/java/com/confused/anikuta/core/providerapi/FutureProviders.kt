@@ -12,6 +12,13 @@ package com.confused.anikuta.core.providerapi
  * Adds methods for fetching chapter lists and page lists.
  */
 interface ImageExtensionProvider : ExtensionProvider {
+    /**
+     * Observe the installed manga sources (ROUND 209, Part C — the twin of
+     * VideoExtensionProvider.observeInstalledSources; the search/browse
+     * surfaces enumerate sources through this).
+     */
+    fun observeInstalledSources(): kotlinx.coroutines.flow.Flow<List<Source>>
+
     fun fetchContentList(source: Source, page: Int, query: String? = null): kotlinx.coroutines.flow.Flow<List<SourceContent>>
     fun fetchContentDetails(content: SourceContent): kotlinx.coroutines.flow.Flow<SourceContentDetails>
     fun fetchChapterList(content: SourceContent): kotlinx.coroutines.flow.Flow<List<SourceChapter>>

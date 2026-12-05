@@ -27,4 +27,10 @@ val mihonModule = module {
     single { MihonRepoApi(get(named("mihonRepo"))) }
     single { MihonExtensionInstaller(get(), get(named("mihonRepo"))) }
     single { MihonExtensionManager(get(), get(), get(), get(), get(), get()) }
+
+    // ROUND 209 (Part C): the provider-api facade — feature code depends on
+    // ImageExtensionProvider, never on Mihon types (the Aniyomi precedent).
+    single<com.confused.anikuta.core.providerapi.ImageExtensionProvider> {
+        com.confused.anikuta.data.mihon.provider.MihonExtensionProvider(get())
+    }
 }
