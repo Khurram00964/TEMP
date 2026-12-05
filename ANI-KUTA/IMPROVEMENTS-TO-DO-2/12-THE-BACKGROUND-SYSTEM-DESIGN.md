@@ -321,3 +321,36 @@ became see-through.
 - The details page's zoom viewer, the "Change folder" row, the light/dark
   toggle's own colours, and the search filter / popularity / recent rows were
   not individually re-styled - they inherit the theme glass only.
+
+## 12. ROUND 196 - the frosted glass, rebuilt on a mechanism that renders
+
+**The device report:** at the 0.92 tint the panels went **completely
+transparent**. That is diagnostic: the blur library's effect never painted in
+this composition, so the tint had no floor at all and the panels were holes.
+
+**What was researched:** the library's published jar was inspected - its entry
+points are `rememberHazeState` / `Modifier.hazeSource(state)` /
+`Modifier.hazeEffect(state, style)` and the call shape matched what shipped.
+With the effect not painting and no device logs to prove where it stops, the
+decision is to stop depending on it for the fill.
+
+**The new fill (as built), from the mechanism already proven on the device:**
+
+1. **The exact background field** at the node's own place (`FieldProbe`, the
+   root painter's own formula). This is opaque paint over whatever scrolls
+   behind the panel - so a glass panel can never show the content behind it.
+2. **The panel tint** (`tintAlpha = 0.88`) over it. The field's glow shows
+   through by 12%, so the panel reads TRANSLUCENT against the background -
+   which is the truth of the welcome screen's own blocks: they are a light wash
+   over its near-black ground, revealing the ground.
+3. **The first screen's hairline.**
+
+No layer can be a hole (step 1 is opaque) and none can be dead flat (step 2
+lets the glow through). Under NORMAL the fill is the exact historical colour.
+The haze dependency remains in the tree for a future real-backdrop-blur pass
+(it is not on this path).
+
+**The honest limit:** what shows through a panel is the BACKGROUND, not the
+content behind it. That is what makes the look stable on every screen - a
+backdrop-blur would show the scrolled content, blurred, and the reports have
+twice rejected anything that shows the content at all.
