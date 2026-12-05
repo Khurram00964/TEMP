@@ -282,3 +282,42 @@ hairline, radius 14; an icon tile of the accent at 18%.
   still read solid.
 - The field does not drift continuously any more. If motion within a screen
   is wanted again, the probe must become per-frame exact first.
+
+## 11. ROUND 192 - the v1.1.127 device report: REAL GLASS, NOT A WHITE WASH
+
+**The report (with a screenshot of More):** the wizard's second step is now
+perfect; the Later / Skip-for-now buttons are not; the Light/Dark toggle is
+"very badly implemented"; LIGHT MODE is bad and its background should be
+OFF-WHITE, never pure white; the setup sub-steps (details page, player page,
+notifications) and their live previews do not look like the first screen;
+pop-ups went "way too transparent" (a slightly blurred, mostly opaque
+background is wanted); the bottom bar shows the content behind it clearly;
+the library / search tops are split and their chips and fields read grey; the
+More rows read "grayish whitish". Normal mode is fine.
+
+### The mistake round 191 made
+
+"The first screen's glass" was copied as a WHITE WASH (white at 4-10%). Over a
+near-black ground a white wash is grey paint, and with no blur-behind it also
+showed the content through sharply - including in pop-ups and sheets, which
+became see-through.
+
+### What round 192 does
+
+| Piece | As built |
+|---|---|
+| The recipe | a panel is the GROUND tinted slightly lighter - dark mode: `AmbientGround` composited with white at 3-12%; LIGHT MODE: a warm OFF-WHITE ground (`0xFFF4F1EB`) composited with black at 2-8%. Opaque, so a bar hides what is behind it (that is what "frosted" looks like over a smooth field) |
+| Where it lands | the theme's card surfaces (`surfaceVariant`, the four `surfaceContainer*`) - the bottom bar, the pop-ups, the sheets, the search field and its chips, the library buttons and the More rows all read it together |
+| The wizard | `glassPanel` / `glassBorder` (the tokens) now wear the glass container; `glassRow` keeps a 40%-wash row (More) OPAQUE under an ambient style |
+| The header position bug | a node's window position and the field's root-relative position differ where the window insets apply; the field painter now records its own origin and a probe subtracts it - the library's top read as a different colour than the list under it |
+| Light mode | the off-white ground above; the glass is a light tint over it |
+
+### Still open (named, not hidden)
+
+- A true backdrop BLUR (the blur library's published files did not resolve on
+  the mirror, so no new dependency was taken). An opaque ground-tinted panel
+  is the stand-in; if a real blur is wanted, it needs a dependency decision.
+- The wizard's Later / skip buttons: they were re-tokened but not re-laid-out.
+- The details page's zoom viewer, the "Change folder" row, the light/dark
+  toggle's own colours, and the search filter / popularity / recent rows were
+  not individually re-styled - they inherit the theme glass only.
