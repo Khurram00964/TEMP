@@ -544,8 +544,16 @@ object AndroidConfig {
     // duplicate; the DB row is repaired if it was missing the file).
     // Also: SubtitleEngine.guessExtension gained .ttml (MPV detects external
     // sub formats by extension).
-    const val versionCode = 10233
-    const val versionName = "1.1.133"
+    const val versionCode = 10109
+    const val versionName = "1.1.9"
+    // PROFESSIONAL RELEASE v1.1.9 / 10109 (2026-12-05, ROUND 198).
+    // The Confused-Creature-180 line's next stable, built release-signed for
+    // all ABIs + universal from release/1.1.9. 10109 > 10108 (the installed
+    // v1.1.8) so devices update in place. Carries rounds 187-198: the home
+    // fixes, the merged All-genres, the hero meter, the movie download card,
+    // the CloudStream $stable fix, and the first-screen background system with
+    // SOLID accent-tinted panels; plus THE SCHEMA 140 BRIDGE so an installed
+    // v1.1.8 database (schema 139) takes a defined upgrade path.
     // ROUND 197 (v1.1.133): THE v1.1.132 DEVICE REPORT - THE PANELS, SETTLED.
     // - The glass/blur is retired (the user's call): Modifier.glass is ONE
     //   solid colour - the card surface pulled 6% toward the accent - plus the
