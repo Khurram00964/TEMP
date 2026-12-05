@@ -268,19 +268,32 @@ class BackupManager(
                 onProgress?.invoke(
                     BackupProgress(tableLabel(table), index + 1, tables.size),
                 )
-                val rows = dumpTable(table)
-                counts[table] = rows.size
-                if (table == "main_entry") {
-                    rows.forEach { row ->
+                // ROUND 208 (H-4): STREAM the table's JSON straight into the
+                // zip entry - one row at a time, no List<JsonObject> and no
+                // giant String. The old path materialized the whole table
+                // twice (the row list + the encoded string) - on a large
+                // library that is the OOM the register flagged. The FORMAT IS
+                // UNCHANGED (JsonArray of row objects, same key order per row:
+                // tableColumns order, which IS the SELECT * order).
+                val entry = ZipEntry("${BackupFormat.DB_DIR}/$table.json")
+                zip.putNextEntry(entry)
+                var rowCount = 0
+                val out = zip.bufferedWriter(Charsets.UTF_8)
+                out.write("[")
+                tableCursor(table) { row ->
+                    if (rowCount > 0) out.write(",")
+                    out.write(json.encodeToString(JsonObject.serializer(), row))
+                    if (table == "main_entry") {
                         val id = row["main_id"]
                         if (id is JsonPrimitive && id.content.isNotBlank()) mainIds.add(id.content)
                     }
+                    rowCount++
                 }
-                val entry = ZipEntry("${BackupFormat.DB_DIR}/$table.json")
-                zip.putNextEntry(entry)
-                zip.write(json.encodeToString(JsonArray.serializer(), JsonArray(rows)).toByteArray(Charsets.UTF_8))
+                out.write("]")
+                out.flush()
                 zip.closeEntry()
-                Logger.d(TAG) { "dumpDatabase: $table → ${rows.size} rows" }
+                counts[table] = rowCount
+                Logger.d(TAG) { "dumpDatabase: $table → $rowCount rows (streamed)" }
             }
             driver.execute(null, "COMMIT", 0)
         } catch (e: Exception) {
@@ -476,10 +489,17 @@ class BackupManager(
             null,
         ).value
 
-    private fun dumpTable(table: String): List<JsonObject> {
+    /**
+     * ROUND 208 (H-4): cursor-walk one table, emitting each row as a
+     * [JsonObject] to [onRow] WITHOUT retaining the set. Same column order
+     * (PRAGMA table_info) and the same INTEGER/REAL/TEXT typing as the old
+     * dumpTable - the archive bytes per row are identical, only the
+     * retention changed.
+     */
+    private fun tableCursor(table: String, onRow: (JsonObject) -> Unit) {
         val columns = tableColumns(table)
-        if (columns.isEmpty()) return emptyList()
-        val rows = mutableListOf<JsonObject>()
+        if (columns.isEmpty()) return
+        var count = 0
         driver.executeQuery(
             null,
             "SELECT * FROM \"$table\"",
@@ -495,14 +515,14 @@ class BackupManager(
                             put(col.name, value)
                         }
                     }
-                    rows.add(obj)
+                    onRow(obj)
+                    count++
                 }
-                app.cash.sqldelight.db.QueryResult.Value(Unit)
+                app.cash.sqldelight.db.QueryResult.Value(count)
             },
             0,
             null,
         )
-        return rows
     }
 
     private fun restoreTable(table: String, rows: JsonArray): Int {
@@ -793,9 +813,15 @@ class BackupManager(
         // ROUND 136 (the verifier's F3/F4): a TOTAL payload budget caps the
         // resident set, and a wall-clock deadline stops the fetch phase so a
         // flaky network can never stretch the backup by minutes.
-        val fetched = java.util.Collections.synchronizedMap(LinkedHashMap<String, ByteArray>())
+        // ROUND 208 (H-4): each image streams URL -> temp file -> zip entry.
+        // The old path held EVERY fetched image in a ByteArray map (up to the
+        // 128MB budget in RAM at once) - on a low-RAM device that is the OOM
+        // half of H-4. One image at a time in memory now; the temp files are
+        // deleted as each entry lands (and on any failure, in finally).
+        val fetched = java.util.Collections.synchronizedMap(LinkedHashMap<String, java.io.File>())
         val totalBytes = java.util.concurrent.atomic.AtomicLong(0)
         val deadlineAt = System.nanoTime() + OFFLINE_FETCH_DEADLINE_NS
+        val scratchDir = java.io.File(context.cacheDir, "backup-offline-scratch").apply { mkdirs() }
         kotlinx.coroutines.runBlocking {
             val permits = Semaphore(OFFLINE_FETCH_CONCURRENCY)
             capped.map { url ->
@@ -804,27 +830,39 @@ class BackupManager(
                         if (System.nanoTime() > deadlineAt ||
                             totalBytes.get() >= OFFLINE_TOTAL_BUDGET_BYTES
                         ) return@withPermit
-                        val bytes = fetchImage(url) ?: return@withPermit
-                        if (totalBytes.addAndGet(bytes.size.toLong()) > OFFLINE_TOTAL_BUDGET_BYTES) {
-                            // Over budget — drop THIS image (an honest cap).
-                            totalBytes.addAndGet(-bytes.size.toLong())
+                        val tmp = java.io.File(scratchDir, store.urlHash(url) + ".img.tmp")
+                        val n = fetchImageToFile(url, tmp)
+                        if (n == null) {
+                            tmp.delete()
                             return@withPermit
                         }
-                        fetched[store.urlHash(url)] = bytes
+                        if (totalBytes.addAndGet(n) > OFFLINE_TOTAL_BUDGET_BYTES) {
+                            // Over budget — drop THIS image (an honest cap).
+                            totalBytes.addAndGet(-n)
+                            tmp.delete()
+                            return@withPermit
+                        }
+                        fetched[store.urlHash(url)] = tmp
                     }
                 }
             }.forEach { it.await() }
         }
         var count = 0
-        fetched.forEach { (hash, bytes) ->
-            try {
-                zip.putNextEntry(ZipEntry("${BackupFormat.OFFLINE_IMAGES_DIR}/$hash.img"))
-                zip.write(bytes)
-                zip.closeEntry()
-                count++
-            } catch (e: Exception) {
-                Logger.w(TAG, e) { "collectOfflineImages: zip write failed for $hash" }
+        try {
+            fetched.forEach { (hash, tmp) ->
+                try {
+                    zip.putNextEntry(ZipEntry("${BackupFormat.OFFLINE_IMAGES_DIR}/$hash.img"))
+                    tmp.inputStream().use { input -> input.copyTo(zip) }
+                    zip.closeEntry()
+                    count++
+                } catch (e: Exception) {
+                    Logger.w(TAG, e) { "collectOfflineImages: zip write failed for $hash" }
+                } finally {
+                    tmp.delete()
+                }
             }
+        } finally {
+            scratchDir.deleteRecursively()
         }
         Logger.i(TAG) { "collectOfflineImages: $count image(s) carried" }
         return count
@@ -836,6 +874,42 @@ class BackupManager(
      * image cap — a chunked response without Content-Length can no longer
      * buffer unbounded bytes.
      */
+    /**
+     * ROUND 208 (H-4): like [fetchImage] but the body streams to [dest] in
+     * 16KB chunks - the bytes never sit in a ByteArray. Returns the byte
+     * count, or null on any failure/oversize (the partial file is deleted
+     * by the caller). Same per-image cap as fetchImage.
+     */
+    private fun fetchImageToFile(url: String, dest: java.io.File): Long? = try {
+        val request = okhttp3.Request.Builder().url(url).build()
+        fetchClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                Logger.d(TAG) { "fetchImageToFile: HTTP ${response.code} for $url" }
+                return null
+            }
+            val body = response.body ?: return null
+            dest.outputStream().use { out ->
+                val input = body.byteStream()
+                val chunk = ByteArray(16 * 1024)
+                var written = 0L
+                while (true) {
+                    val read = input.read(chunk)
+                    if (read == -1) break
+                    written += read
+                    if (written > OFFLINE_IMAGE_MAX_BYTES) {
+                        Logger.d(TAG) { "fetchImageToFile: over the per-image cap for $url" }
+                        return null
+                    }
+                    out.write(chunk, 0, read)
+                }
+                if (written == 0L) null else written
+            }
+        }
+    } catch (e: Exception) {
+        Logger.d(TAG) { "fetchImageToFile: failed for $url (${e.message})" }
+        null
+    }
+
     private fun fetchImage(url: String): ByteArray? = try {
         val request = okhttp3.Request.Builder().url(url).build()
         fetchClient.newCall(request).execute().use { response ->

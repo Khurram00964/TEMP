@@ -1763,6 +1763,17 @@ fun WatchScreen(
                 if (loadUrl.startsWith("fd://")) {
                     Logger.i(TAG) { "Offline fd:// URL — delaying loadfile 500ms for surface readiness" }
                     val initialLoad = Runnable {
+                        // ROUND 208 (P-H2 hardening): even with the dispose-time
+                        // removeCallbacks, re-check liveness at fire time - the
+                        // view may have been detached/destroyed between the
+                        // post and the fire (a config change mid-window). A
+                        // loadfile at a dead handle is a native crash; a skipped
+                        // load is a boring reload. Cheap insurance, same idiom
+                        // as the switch path's scope check.
+                        if (mpvView !== view || !view.isAttachedToWindow) {
+                            Logger.w(TAG) { "Initial fd:// load SKIPPED - the view left the window (dispose raced the 500ms window)" }
+                            return@Runnable
+                        }
                         try {
                             MPVLib.command(arrayOf("loadfile", loadUrl, "replace"))
                             MPVLib.setPropertyBoolean("pause", false)

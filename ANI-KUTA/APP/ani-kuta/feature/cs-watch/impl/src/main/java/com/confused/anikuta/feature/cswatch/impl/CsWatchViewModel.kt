@@ -967,6 +967,26 @@ class CsWatchViewModel(
     }
 
     /**
+     * ROUND 208 (P-M5): the stuck-playback watchdog's verdict - the player
+     * has been BUFFERING (or READY-but-not-playing) with a frozen position
+     * far beyond the grace window, so the stream is dead even though the
+     * engine raised no error (a stalled socket never errors). Routed through
+     * the SAME path as an engine error on the current link: mark it failed,
+     * auto-advance to the next link, or fail the phase honestly when none
+     * remain. No-op when nothing is playing (offline loads, the resolving
+     * phase, a user pause - the watchdog never fires on a deliberate pause).
+     */
+    fun onPlaybackStalled(stalledForMs: Long) {
+        val state = _uiState.value
+        val url = state.currentLink?.url ?: return
+        if (state.playOfflineMediaUri != null) return
+        Logger.w(TAG) {
+            "playback stalled ${stalledForMs}ms with no engine error - failing the link: $url"
+        }
+        onEngineError(url, "Stream stalled (no data for ${stalledForMs / 1000}s)")
+    }
+
+    /**
      * The engine reached the end. Round 120 (D-750): honors the auto-play-next
      * preference — ON advances immediately (the old behavior); OFF parks on the
      * Up Next card instead of force-binging (the stack used to ignore the

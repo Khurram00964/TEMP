@@ -8,6 +8,8 @@ import com.confused.anikuta.core.database.AnikutaDatabase
 import com.confused.anikuta.core.preferences.PreferenceStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -38,17 +40,40 @@ class SqlDelightWatchProgressStore(
         private val dispatchers = Dispatchers.IO
     }
 
+    // ROUND 208 (M-13): save() is a read-modify-write shared by 4+ concurrent
+    // writers (the MPV 10s saver, the CS player, details marks, the EOF hook).
+    // Without serialization two saves interleave: writer B reads the pre-A row,
+    // computes its flags from stale state, and overwrites A's completed_at /
+    // watch_count / first_watched_at (last-write-wins on the FLAG fields;
+    // played_time_ms stayed safe via max()). The mutex makes each save atomic
+    // against the others IN-PROCESS; the transaction below keeps the
+    // read+write pair atomic against the DB itself (a crash mid-upsert never
+    // leaves a half-written row either way).
+    private val saveMutex = Mutex()
+
     /** The production convenience form — builds [DefaultWatchPreferences] from the raw store. */
     constructor(database: AnikutaDatabase, preferencesStore: PreferenceStore) : this(
         database,
         DefaultWatchPreferences(preferencesStore),
     )
 
-    override suspend fun save(episodeKey: String, progress: WatchProgress) = withContext(dispatchers) {
+    override suspend fun save(episodeKey: String, progress: WatchProgress) =
+        saveMutex.withLock { saveLocked(episodeKey, progress) }
+
+    private suspend fun saveLocked(episodeKey: String, progress: WatchProgress) = withContext(dispatchers) {
         val threshold = watchPreferences.autoMarkThreshold
         val now = System.currentTimeMillis()
 
         // ── CF1: the 85% auto-mark state machine ──
+        // ROUND 208 (M-13): the read + the flag computation + the upsert run
+        // as ONE transaction (the mutex above serializes writers; the
+        // immediate transaction makes the pair atomic against the file too).
+        database.transaction {
+            saveLockedBody(episodeKey, progress, threshold, now)
+        }
+    }
+
+    private fun saveLockedBody(episodeKey: String, progress: WatchProgress, threshold: Double, now: Long) {
         val existing = database.watchQueries.getWatchProgress(episodeKey).executeAsOneOrNull()
         val autoMarkSuppressed = existing?.auto_mark_suppressed?.toInt() == 1
         val userMarkedWatched = existing?.user_marked_watched?.toInt() == 1

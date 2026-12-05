@@ -444,6 +444,52 @@ fun CsWatchScreen(
         }
     }
 
+    // ── ROUND 208 (P-M5): the stuck-playback watchdog (CS parity with MPV) ──
+    // The MPV stack has 30s/15s watchdogs; the CS stack had none - a stalled
+    // stream sits in BUFFERING forever with live-looking controls. This polls
+    // the engine state every 5s: playing stops the clock; BUFFERING or
+    // READY-not-playing past the grace window (30s - the same order as MPV's)
+    // with a FROZEN position reports a stall to the VM, which fails the link
+    // through the normal error path (next link or an honest FAILED phase).
+    // A user pause resets the clock (isPlaying false + not buffering), so a
+    // deliberate pause can never trip it. Keyed on the episode so a switch
+    // restarts the window cleanly.
+    LaunchedEffect(uiState.episodeNumber) {
+        var lastPosition = -1L
+        var stalledSince = 0L
+        while (true) {
+            delay(5_000L)
+            val st = engineState
+            val stuck = st.currentLinkUrl != null &&
+                !st.isPlaying &&
+                (st.bufferState == com.confused.anikuta.core.csplayer.CsBufferState.BUFFERING ||
+                    st.bufferState == com.confused.anikuta.core.csplayer.CsBufferState.READY)
+            if (!stuck) {
+                stalledSince = 0L
+                lastPosition = st.positionMs
+                continue
+            }
+            if (st.positionMs != lastPosition) {
+                lastPosition = st.positionMs
+                stalledSince = 0L
+                continue
+            }
+            if (stalledSince == 0L) {
+                stalledSince = System.currentTimeMillis()
+                continue
+            }
+            val held = System.currentTimeMillis() - stalledSince
+            if (held >= 30_000L) {
+                viewModel.onPlaybackStalled(held)
+                // One verdict per stall episode - the VM's link switch (or
+                // FAILED phase) changes the state; reset so the new link
+                // gets its own full window.
+                stalledSince = 0L
+                lastPosition = -1L
+            }
+        }
+    }
+
     // ── Round 120 (D-750): the Up Next trigger — ~95% of the episode ─────────
     // Mirrors the MPV stack's PlaybackResumePolicy.NEXT_EPISODE_TRIGGER_FRACTION
     // (0.95): once the current episode crosses it, the shared card offers the
@@ -790,7 +836,10 @@ fun CsWatchScreen(
                 selectedSubId = track?.id
                 // An embedded pick (or OFF) replaces the overlay subtitle.
                 if (track == null || track.embedded) selectOverlaySub(null)
-                if (track != null) showSubsSheet = false
+                // ROUND 208 (P-L4): Off (track == null) closes the sheet too -
+                // every other pick closes it; leaving it open on Off read as
+                // a dead tap.
+                showSubsSheet = false
             },
             providerSubs = uiState.subtitles,
             selectedProviderSubId = overlaySub?.id,
