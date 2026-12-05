@@ -544,8 +544,20 @@ object AndroidConfig {
     // duplicate; the DB row is repaired if it was missing the file).
     // Also: SubtitleEngine.guessExtension gained .ttml (MPV detects external
     // sub formats by extension).
-    const val versionCode = 10225
-    const val versionName = "1.1.125"
+    const val versionCode = 10226
+    const val versionName = "1.1.126"
+    // ROUND 190 (v1.1.126): THE v1.1.125 DEVICE REPORT.
+    // - The first screen's ground everywhere: under a colored background the
+    //   dark scheme's background becomes the welcome screen's own near-black
+    //   (0xFF120B0D), and the glows copy its placement (accent upper right,
+    //   ember lower left). Normal keeps the theme's own background.
+    // - The header colour rule now receives the field inside every screen (a
+    //   CompositionLocal at the root never reached them in v1.1.125) - the
+    //   library / search / settings headers share the field.
+    // - Details keeps its cover accent but takes the app's ground.
+    // - Airs today: the next release is its own tinted card; Settings > Home
+    //   page > Airs today gets a "Show Airs today" switch.
+    // - All genres: the AniList tags row returns under the merged list.
     // ROUND 189 (v1.1.125): THE v1.1.124 DEVICE REPORT (the user's order).
     // - Background: ON by default (Ambient); the field is top-anchored on
     //   every screen; a pinned header wears the field's own colour (the
