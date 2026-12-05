@@ -67,15 +67,12 @@ fun Modifier.glassSource(): Modifier = hazeSource(LocalGlassSource.current.state
  * @param border draws the first screen's 1dp hairline (glassBorder) on an
  *               ambient style; a no-op under NORMAL (falls back to the
  *               fallback fill exactly as before).
- * @param tintAlpha the tint's opacity. ROUND 194 (the device report: "the
- *                  background is transparent for the bottom navigation bar and
- *                  the more screen elements"): it is **1f - fully opaque**.
- *                  Round 193 shipped 0.60 and 40% of whatever scrolled behind
- *                  the surface showed through - a glass panel that lets you
- *                  read the content under it is not glass, it is a hole. The
- *                  blur stays wired behind the tint, so lowering this (say
- *                  0.92) turns the panel into a faint-frost pane - the knob is
- *                  here, deliberately, for that decision alone.
+ * @param tintAlpha the tint's opacity. THREE device reports set it: 0.60 read as
+ *                  "transparent" (40% of the scrolling content straight through),
+ *                  1.0 as "not translucent at all". **0.92** is the target - a
+ *                  slight show-through, and since the backdrop is blurred
+ *                  underneath, what shows is vague colour, never readable
+ *                  content. 1f stays available as fully solid.
  */
 @Composable
 fun Modifier.glass(
@@ -83,7 +80,7 @@ fun Modifier.glass(
     fallback: Color,
     blurRadius: Dp = 24.dp,
     border: Boolean = true,
-    tintAlpha: Float = 1f,
+    tintAlpha: Float = 0.92f,
 ): Modifier {
     val ambient = LocalBackgroundStyle.current != BackgroundStyle.NORMAL
     if (!ambient) {

@@ -173,10 +173,6 @@ fun MoreListRow(
         color = Color.Transparent,
         shape = MoreRowShape,
         modifier = modifier
-            .glass(
-                shape = MoreRowShape,
-                fallback = MaterialTheme.colorScheme.glassRow,
-            )
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -210,6 +206,13 @@ fun MoreListRow(
                         onLongClick = onLongClick,
                     )
                 },
+            )
+            // ROUND 195: the fill comes AFTER the row's padding - before it the
+            // background spread across the vertical gap (the rows touched and read
+            // taller than they are).
+            .glass(
+                shape = MoreRowShape,
+                fallback = MaterialTheme.colorScheme.glassRow,
             ),
     ) {
         Row(
