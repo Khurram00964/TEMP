@@ -544,8 +544,16 @@ object AndroidConfig {
     // duplicate; the DB row is repaired if it was missing the file).
     // Also: SubtitleEngine.guessExtension gained .ttml (MPV detects external
     // sub formats by extension).
-    const val versionCode = 10230
-    const val versionName = "1.1.130"
+    const val versionCode = 10231
+    const val versionName = "1.1.131"
+    // ROUND 195 (v1.1.131): THE v1.1.130 DEVICE REPORT - THE GLASS, DONE RIGHT.
+    // - Slightly translucent, the target: the tint is 0.92 with the blur under
+    //   it (0.60 read as transparent, 1.0 as dead flat). What shows through is
+    //   vague blurred colour, never readable content.
+    // - The More rows touched each other because the glass fill was applied
+    //   BEFORE the row's padding, spreading the background across the gap; it
+    //   now comes after the padding (one row = one card, at its real height).
+    // - The wizard's Later / skip pill wears the same glass + hairline.
     // ROUND 194 (v1.1.130): THE v1.1.129 DEVICE REPORT - "the background is
     // transparent for the bottom navigation bar and the more screen elements".
     // - Cause: the glass tint shipped at 0.60 opacity, so 40% of the scrolling
