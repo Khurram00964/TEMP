@@ -134,6 +134,20 @@ class DatabaseDriverFactory(private val context: Context) {
                  * This is idempotent — only adds columns that don't exist.
                  */
                 private fun migrateSchemaIfNeeded(db: SupportSQLiteDatabase) {
+                    // ROUND 199: an index/cleanup statement that cannot run against a
+                    // foreign (professional-line) shape is SKIPPED, not fatal - these
+                    // statements only affect speed, never correctness, and a failed
+                    // upgrade is a boot loop.
+                    fun safeExec(db2: SupportSQLiteDatabase, sql: String) {
+                        try {
+                            db2.execSQL(sql)
+                        } catch (e: Exception) {
+                            android.util.Log.w(
+                                "Anikuta:Core:Database",
+                                "skipped a non-fatal schema statement (" + e.message + ")",
+                            )
+                        }
+                    }
                     // ── Phase WP: watch_progress new columns (PLAN §1.1, §1.8) ──
                     // The .sq CREATE TABLE is edited for fresh installs + codegen.
                     // Existing dev installs get the new columns via these ALTER TABLEs.
@@ -168,7 +182,7 @@ class DatabaseDriverFactory(private val context: Context) {
                         db.execSQL("ALTER TABLE watch_progress ADD COLUMN user_marked_watched INTEGER NOT NULL DEFAULT 0")
                     }
                     // Index for the new main_id column (idempotent — CREATE INDEX IF NOT EXISTS).
-                    db.execSQL("CREATE INDEX IF NOT EXISTS idx_watch_progress_main_id ON watch_progress(main_id)")
+                    safeExec(db, "CREATE INDEX IF NOT EXISTS idx_watch_progress_main_id ON watch_progress(main_id)")
 
                     // ── Phase DB-OPT: drop dead tables (extensions.sq + metadata.sq deleted) ──
                     // installed_source + extension_repo were never used (zero Kotlin call sites).
@@ -211,12 +225,12 @@ class DatabaseDriverFactory(private val context: Context) {
                     // SQLite ALTER TABLE RENAME would work but the column shape changed (description
                     // dropped). Drop the old `content` table; onCreate(db) recreates it as
                     // `main_entry` from the updated .sq file. Also drop legacy idx_content_* indexes.
-                    db.execSQL("DROP INDEX IF EXISTS idx_content_data_source")
-                    db.execSQL("DROP INDEX IF EXISTS idx_content_extension")
-                    db.execSQL("DROP INDEX IF EXISTS idx_content_extension_url")
-                    db.execSQL("DROP INDEX IF EXISTS idx_content_genre_main")
-                    db.execSQL("DROP INDEX IF EXISTS idx_library_item_main")
-                    db.execSQL("DROP INDEX IF EXISTS idx_anilist_detail_anilist_id")
+                    safeExec(db, "DROP INDEX IF EXISTS idx_content_data_source")
+                    safeExec(db, "DROP INDEX IF EXISTS idx_content_extension")
+                    safeExec(db, "DROP INDEX IF EXISTS idx_content_extension_url")
+                    safeExec(db, "DROP INDEX IF EXISTS idx_content_genre_main")
+                    safeExec(db, "DROP INDEX IF EXISTS idx_library_item_main")
+                    safeExec(db, "DROP INDEX IF EXISTS idx_anilist_detail_anilist_id")
                     db.execSQL("DROP TABLE IF EXISTS content")
                     // ROUND 168 (PM-6 hardening): the onCreate(db) call — the FULL
                     // schema exec (every CREATE TABLE/INDEX statement parsed on
@@ -325,33 +339,43 @@ class DatabaseDriverFactory(private val context: Context) {
 
                     // ── Phase DB-OPT: drop redundant indexes (idempotent — IF EXISTS) ──
                     // These duplicate the leftmost column of composite UNIQUE/PK indexes.
-                    db.execSQL("DROP INDEX IF EXISTS idx_data_cache_episode_main")
-                    db.execSQL("DROP INDEX IF EXISTS idx_download_queue_main")
-                    db.execSQL("DROP INDEX IF EXISTS idx_schedule_main")
-                    db.execSQL("DROP INDEX IF EXISTS idx_episode_update_main_id")
-                    db.execSQL("DROP INDEX IF EXISTS idx_episode_rating_main")
-                    db.execSQL("DROP INDEX IF EXISTS idx_anime_update_status")
+                    safeExec(db, "DROP INDEX IF EXISTS idx_data_cache_episode_main")
+                    safeExec(db, "DROP INDEX IF EXISTS idx_download_queue_main")
+                    safeExec(db, "DROP INDEX IF EXISTS idx_schedule_main")
+                    safeExec(db, "DROP INDEX IF EXISTS idx_episode_update_main_id")
+                    safeExec(db, "DROP INDEX IF EXISTS idx_episode_rating_main")
+                    safeExec(db, "DROP INDEX IF EXISTS idx_anime_update_status")
 
+                    // ROUND 199 (the professional v1.1.8 update crash): the
+                    // September database's watch_progress has NO season_number (the
+                    // column was only ever added by the v5-shape probe below), yet the
+                    // DB-OPT index block creates an index over it - a raw
+                    // SQLiteException inside onUpgrade that boot-looped the upgrade.
+                    // Ensure the column first, with the same honest default the v5
+                    // cohort uses (its episode_number values are flattened, so season 1).
+                    if (!hasColumn(db, "watch_progress", "season_number")) {
+                        db.execSQL("ALTER TABLE watch_progress ADD COLUMN season_number INTEGER NOT NULL DEFAULT 1")
+                    }
                     // ── Phase DB-OPT: create new indexes (idempotent — IF NOT EXISTS) ──
                     // These add missing indexes for common query patterns.
                     // watch_progress: continue-watching partial + completed_at
-                    db.execSQL("CREATE INDEX IF NOT EXISTS idx_watch_progress_continue ON watch_progress(last_watched_at DESC) WHERE completed = 0 AND auto_mark_suppressed = 0 AND position > 0")
-                    db.execSQL("CREATE INDEX IF NOT EXISTS idx_watch_progress_completed_at ON watch_progress(completed_at DESC)")
+                    safeExec(db, "CREATE INDEX IF NOT EXISTS idx_watch_progress_continue ON watch_progress(last_watched_at DESC) WHERE completed = 0 AND auto_mark_suppressed = 0 AND position > 0")
+                    safeExec(db, "CREATE INDEX IF NOT EXISTS idx_watch_progress_completed_at ON watch_progress(completed_at DESC)")
                     // ROUND 178 (the audit): the WS-A-v5 cohort skips 4.sqm
                     // (oldVersion 5) and this on-open block never created its
                     // index — that cohort alone ran the season queries
                     // unindexed, forever. Idempotent for every other cohort.
-                    db.execSQL("CREATE INDEX IF NOT EXISTS idx_watch_progress_main_number ON watch_progress(main_id, season_number, episode_number)")
+                    safeExec(db, "CREATE INDEX IF NOT EXISTS idx_watch_progress_main_number ON watch_progress(main_id, season_number, episode_number)")
                     // episode_update: retention purge partial
-                    db.execSQL("CREATE INDEX IF NOT EXISTS idx_episode_update_ack_at ON episode_update(acknowledged_at) WHERE acknowledged = 1")
+                    safeExec(db, "CREATE INDEX IF NOT EXISTS idx_episode_update_ack_at ON episode_update(acknowledged_at) WHERE acknowledged = 1")
                     // notification_sent: retention purge
-                    db.execSQL("CREATE INDEX IF NOT EXISTS idx_notification_sent_at ON notification_sent(sent_at)")
+                    safeExec(db, "CREATE INDEX IF NOT EXISTS idx_notification_sent_at ON notification_sent(sent_at)")
                     // library_item: unique dedup
                     // Dedupe any duplicate (main_id, category_id) rows before adding the
                     // UNIQUE index (INSERT OR IGNORE without a UNIQUE constraint could have
                     // created duplicates on existing installs). Keeps the lowest id per pair.
-                    db.execSQL("DELETE FROM library_item WHERE id NOT IN (SELECT MIN(id) FROM library_item GROUP BY main_id, category_id)")
-                    db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_library_item_unique ON library_item(main_id, category_id)")
+                    safeExec(db, "DELETE FROM library_item WHERE id NOT IN (SELECT MIN(id) FROM library_item GROUP BY main_id, category_id)")
+                    safeExec(db, "CREATE UNIQUE INDEX IF NOT EXISTS idx_library_item_unique ON library_item(main_id, category_id)")
                     // D-198: anilist_detail table dropped (merged into content_details). Skip its
                     // index — content_details has its own partial idx_content_details_data_ref.
                     // D-198: content table dropped + recreated as main_entry. Skip the
