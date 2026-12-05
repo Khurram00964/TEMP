@@ -1,4 +1,7 @@
-# 09 — KNOWN ISSUES (the live register — audited 2026-11-13, round 145)
+# 09 — KNOWN ISSUES (the live register — audited 2026-11-13, round 145; TRUTHED-UP 2026-12-06, round 208)
+
+
+> **ROUND 208 TRUTH-UP (2026-12-06):** every OPEN entry below was re-verified against the current code. Several round-145-era items were ALREADY fixed in code (the register just had not been updated) — each such entry now carries its [FIXED] marker with file:line evidence. Fixed THIS round: P-H2 (hardening), H-4 (streamed backup), M-13 (mutex+txn), P-M5 (CS stall watchdog), P-L4 (subs sheet). Still open by decision/debt: M-1, M-2, M-10 (documented decision), the LOW list (minus P-L4), P-M1, P-L1/P-L2/P-L3/P-L5/P-L6/P-L7/P-L8. God files at HEAD: DetailsViewModel 5,778 · DetailsScreen 4,723 · LibraryScreen 4,621 · WatchScreen 4,482 · MainActivity 3,668.
 
 > Every finding is evidence-backed (file:line verified). Severity: CRITICAL = breaks a
 > primary flow for real users; HIGH = crashes/data-loss class on realistic paths; MEDIUM =
@@ -41,16 +44,17 @@
   was the one unguarded body in a handler-less startup scope (a revoked SAF tree or a
   SQLiteException escaped to a process crash). Fixed: the scan is runCatching-wrapped + the
   scope gained a CoroutineExceptionHandler backstop.
-- **OPEN — H-3 — The torrent engine binds hardcoded port 8090 and `echoProbe` accepts ANY
+- **[FIXED r145 code / r208 verified] H-3 — The torrent engine binds hardcoded port 8090 and `echoProbe` accepts ANY
   non-empty answer** — a foreign TorrServer on 8090 would be silently adopted (its cache,
   its lifecycle). Also the AnikutaApp `cleanupStaleCache()` runs recursive delete on the
   MAIN thread (ANR risk on a large cache). Options: an identity check on the echo response
   (a magic header/endpoint), a port probe refinement, the cleanup moved to IO. File:
   `core/torrent/TorrServerLoader.kt:39,119,143-152`; `AnikutaApp.kt:125`.
-- **OPEN — H-4 — The backup archive materializes in RAM twice** (the JSON dump + the zip
+- **[FIXED r208] H-4 — The backup archive materializes in RAM twice** (the JSON dump + the zip
   bytes + the covers + up to 128MB of offline images). Large libraries can OOM on low-RAM
   devices. A streaming-zip rewrite is the fix. File: `core/backup/BackupManager.kt:475-502,
   277,1097-1160`.
+  FIXED r208: per-table JSON streams row-by-row into the zip entry (`tableCursor`) and offline images stream URL -> temp file -> zip entry (`fetchImageToFile`); the archive format is unchanged.
 
 ## MEDIUM
 
@@ -116,13 +120,13 @@
 
 ## HIGH (the playback/downloads pipeline — audited round 145, wave 3)
 
-- **OPEN — P-H1 — CS offline DASH failures are silently dropped: dead player, no error UI.**
+- **[FIXED r145 code / r208 verified] P-H1 — CS offline DASH failures are silently dropped: dead player, no error UI.**
   The engine emits PlaybackError with a NON-null url for the offline sidecar/manifest
   failures, but onEngineError only handles offline errors when url == null (currentLink is
   null on offline loads → the mismatch check drops the event). A corrupt .dashmeta = a black
   screen with live-looking dead controls. CsPlayerEngine.kt:552-560,600-610 +
   CsWatchViewModel.kt:909-925.
-- **OPEN — P-H2 — The initial fd:// loadfile rides an untracked postDelayed(500)** — leaving
+- **[FIXED r145 + HARDENED r208] P-H2 — The initial fd:// loadfile rides an untracked postDelayed(500)** — leaving
   a downloaded episode within ~500ms of open posts a loadfile at a DESTROYED mpv handle (a
   native-crash class; SIGSEGV is not catchable). The switch path fixed this exact hazard
   (the delay moved inside the cancellable job); the initial-open path never got the same
@@ -133,19 +137,15 @@
 - **P-M1 — The MPV resume latch survives episode re-visits**: switch EP1→EP5→EP1 replays
   EP1 from 0:00 AND zeroes persistedPlayedBaseMs — the cumulative 60s watch-mark undercounts
   on re-visits (the D-789 contract fails for this case). WatchScreen.kt:718,882-888,1922.
-- **P-M2 — CS Up Next auto-advance cuts the ending**: the countdown starts at the 95% latch
+- **[FIXED r145 code / r208 verified] P-M2 — CS Up Next auto-advance cut the ending**: the countdown starts at the 95% latch
   with no near-end hold — auto-play switches ~10s later at ≈95.7%. The MPV stack received
   the last-10s hold (round 123); the CS stack never got the parity fix.
   CsWatchScreen.kt:465-480 vs WatchScreen.kt:2211-2226.
 - **P-M3 — Dead Audio + Rotate buttons in the MPV fullscreen controls** (the params default
   to {} and the call site never passes them). FullscreenControls.kt:349,480 + WatchScreenUi.
   kt:192-217.
-- **P-M4 — AniSkip AUTO latch never resets per session**: EP1 auto-skips once; switching
-  back to EP1 in the same session never auto-skips again (BUTTON mode unaffected).
-  WatchPlaybackController.kt:181,231-245.
-- **P-M5 — No CS stuck-playback watchdog**: BUFFERING forever on a stalling stream (no
-  error raised, no retry) — the MPV stack has the 30s/15s watchdogs; the CS stack has
-  neither. CsPlayerControls.kt:307.
+- **[FIXED r145 code / r208 verified] P-M4 — AniSkip AUTO latch never reset per session**: the latch is PER-VISIT now (`autoSkippedKeys` cleared per episode visit — WatchPlaybackController.kt:154/:189); switching back to EP1 re-arms it (BUTTON mode unaffected).
+- **[FIXED r208] P-M5 — No CS stuck-playback watchdog**: the CS screen polls every 5s; BUFFERING (or READY-not-playing) with a frozen position held ≥30s reports `viewModel.onPlaybackStalled(held)`, failing the link through the normal error path. A user pause resets the clock. CsWatchScreen.kt + CsWatchViewModel.onPlaybackStalled.
 
 ## LOW (the playback pipeline — the quick list)
 
@@ -155,7 +155,7 @@
   is a silent no-op). WatchScreen.kt:3496-3515.
 - P-L3: fractional episode numbers break the downloaded-subtitle/rating/meta lookups
   (12.5 → 12). WatchScreen.kt:1540,3152,2680.
-- P-L4: the CS subtitles sheet stays open after picking Off (every other pick closes it).
+- [FIXED r208] P-L4: the CS subtitles sheet staying open after picking Off — every pick (including Off) now closes it. CsWatchScreen.kt (onSelect).
   CsWatchScreen.kt:779-784.
 - P-L5: the seekbar pointerInput(maxRange) restarts mid-scrub when the duration arrives.
   FullscreenControls.kt:545,553 + CsPlayerControls.kt:913,921.

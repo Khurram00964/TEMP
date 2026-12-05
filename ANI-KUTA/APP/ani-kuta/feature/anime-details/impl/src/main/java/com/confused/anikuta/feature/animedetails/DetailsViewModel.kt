@@ -362,6 +362,8 @@ class DetailsViewModel(
      */
     // internal — the split tracking cluster (DetailsViewModelTracking.kt) builds
     // the CS sub/dub identity keys too (the progress-follow + mark machinery).
+    // ROUND 208 (D-923 normalization): csSubDubEpisodeTag/csSubDubFlavorOrdinals
+    // moved to DetailsViewModelCsTags.kt as file-scoped extensions (see there).
     internal fun csEpisodeIdentities(mid: String, episodes: List<SEpisode>): List<Pair<Int, String>> {
         val ordinals = if (isLinkedSourceCloudStream() && episodes.any { csSubDubEpisodeTag(it) != null }) {
             csSubDubFlavorOrdinals(episodes)
@@ -386,36 +388,6 @@ class DetailsViewModel(
      * the trailing " (Sub)"/" (Dub)" NAME tag, else the bridge's exact
      * "Sub"/"Dub" scanlator label. Null = a neutral row.
      */
-    private fun csSubDubEpisodeTag(ep: SEpisode): String? {
-        val name = ep.name?.trim()?.uppercase() ?: ""
-        if (name.endsWith("(SUB)")) return "SUB"
-        if (name.endsWith("(DUB)")) return "DUB"
-        return when (ep.scanlator?.trim()?.uppercase()) {
-            "SUB" -> "SUB"
-            "DUB" -> "DUB"
-            else -> null
-        }
-    }
-
-    /**
-     * Task 57 (P1): per-flavor ordinals — each tagged flavor renumbered 1..N
-     * by (episode_number, list position), keyed by ep.url. DetailsScreen's
-     * subDubFlavorOrdinals replicated for the VM's key builders (the ordinal
-     * identity must match the screen's row keys byte-for-byte).
-     */
-    private fun csSubDubFlavorOrdinals(episodes: List<SEpisode>): Map<String, Int> {
-        val ordinals = HashMap<String, Int>()
-        listOf("SUB", "DUB").forEach { flavor ->
-            val rows = episodes.withIndex()
-                .filter { csSubDubEpisodeTag(it.value) == flavor }
-                .sortedWith(compareBy({ (i, ep) -> ep.episode_number }, { (i, _) -> i }))
-            rows.forEachIndexed { ordinal, (_, ep) ->
-                ordinals[ep.url] = ordinal + 1
-            }
-        }
-        return ordinals
-    }
-
     /** Phase WP: Toggle the watched state of an episode (swipe-to-toggle). */
     fun toggleWatched(episodeKey: String) {
         viewModelScope.launch {
