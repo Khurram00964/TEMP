@@ -319,6 +319,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Mihon manga-extension install foreground service (ROUND 209, Part B) -->
+        <service
+            android:name="com.confused.anikuta.data.mihon.installer.MihonInstallService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- App self-update download foreground service.
              Keeps the download alive when the app is killed from recents.
              Shares NOTIFICATION_ID 9999 with UpdateNotificationManager so the

@@ -16,6 +16,7 @@ dependencies {
     implementation(project(":core:provider-api"))  // CloudStream V2: InstallStep moved here (ecosystem-shared install lifecycle states)
     implementation(project(":data:extension"))
     implementation(project(":data:cloudstream"))  // CloudStream V2: the CS extensions section + plugin detail screens
+    implementation(project(":data:mihon"))  // ROUND 209 (Part B): the Mihon tab section
     // Round 82 (D-576): the VideoResolveTest reads CsVideoLink members off the
     // CS resolver's events — :core:cs-player must be ON the compile classpath
     // (the :feature:cs-watch:impl precedent; :data:cloudstream declares it

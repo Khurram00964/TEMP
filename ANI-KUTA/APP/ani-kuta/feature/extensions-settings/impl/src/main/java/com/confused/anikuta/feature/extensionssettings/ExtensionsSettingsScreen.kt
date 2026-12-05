@@ -176,6 +176,9 @@ fun ExtensionsSettingsScreen(
     repoRepository: ExtensionRepoRepository = koinInject(),
     csManager: com.confused.anikuta.data.cloudstream.CloudstreamPluginManager = koinInject(),
     csRepoRepository: com.confused.anikuta.data.cloudstream.repo.CloudstreamRepoRepository = koinInject(),
+    // ROUND 209 (Part B): the Mihon tab's manager + repo store.
+    mihonManager: com.confused.anikuta.data.mihon.manager.MihonExtensionManager = koinInject(),
+    mihonRepoRepository: com.confused.anikuta.data.mihon.repo.MihonRepoRepository = koinInject(),
 ) {
     val installedExtensions by extensionManager.installedExtensions.collectAsState()
     val untrustedExtensions by extensionManager.untrustedExtensions.collectAsState()
@@ -209,6 +212,15 @@ fun ExtensionsSettingsScreen(
         androidx.compose.runtime.mutableStateOf(initialTab)
     }
     val showCloudstreamTab = activeTab == "cloudstream" && csHasContent
+
+    // ── ROUND 209 (Part B): the Mihon tab - same content gate as CloudStream
+    // (saved repos or any installed/untrusted/errored extension). ──
+    val mihonInstalled by mihonManager.installedExtensions.collectAsState()
+    val mihonRepos by mihonRepoRepository.repos.collectAsState()
+    val mihonHasContent = mihonRepos.isNotEmpty() || mihonInstalled.isNotEmpty() ||
+        mihonManager.untrustedExtensions.value.isNotEmpty() ||
+        mihonManager.erroredExtensions.value.isNotEmpty()
+    val showMihonTab = activeTab == "mihon" && mihonHasContent
 
     val scope = rememberCoroutineScope()
     var showFilters by remember { mutableStateOf(false) }
@@ -846,10 +858,12 @@ fun ExtensionsSettingsScreen(
             )
 
             // ── Task 41: source tabs (only when both systems have content) ──
-            if (csHasContent) {
+            if (csHasContent || mihonHasContent) {
                 SourceTabRow(
                     activeTab = activeTab,
                     onSelect = { activeTab = it },
+                    showCloudstream = csHasContent,
+                    showMihon = mihonHasContent,
                 )
             }
 
@@ -872,7 +886,16 @@ fun ExtensionsSettingsScreen(
                 )
             }
 
-            if (showCloudstreamTab) {
+            if (showMihonTab) {
+                MihonExtensionsSection(
+                    mihonManager = mihonManager,
+                    mihonRepoRepository = mihonRepoRepository,
+                    searchQuery = searchQuery,
+                    langFilter = langFilter,
+                    nsfwMode = nsfwMode,
+                    onClearFilters = ::clearAllFilters,
+                )
+            } else if (showCloudstreamTab) {
                 // ── CloudStream tab content (doc 23 §5.4) ──
                 // Session 2: rendered with the SAME section chrome + row anatomy
                 // as the aniyomi tab (ExtensionListChrome.kt) and driven by the
@@ -1236,6 +1259,8 @@ fun ExtensionsSettingsScreen(
 private fun SourceTabRow(
     activeTab: String,
     onSelect: (String) -> Unit,
+    showCloudstream: Boolean = true,
+    showMihon: Boolean = false,
 ) {
     Row(
         modifier = Modifier
@@ -1245,14 +1270,23 @@ private fun SourceTabRow(
     ) {
         SourceTabChip(
             label = "Aniyomi",
-            selected = activeTab != "cloudstream",
+            selected = activeTab == "aniyomi",
             onClick = { onSelect("aniyomi") },
         )
-        SourceTabChip(
-            label = "CloudStream",
-            selected = activeTab == "cloudstream",
-            onClick = { onSelect("cloudstream") },
-        )
+        if (showCloudstream) {
+            SourceTabChip(
+                label = "CloudStream",
+                selected = activeTab == "cloudstream",
+                onClick = { onSelect("cloudstream") },
+            )
+        }
+        if (showMihon) {
+            SourceTabChip(
+                label = "Mihon",
+                selected = activeTab == "mihon",
+                onClick = { onSelect("mihon") },
+            )
+        }
     }
 }
 

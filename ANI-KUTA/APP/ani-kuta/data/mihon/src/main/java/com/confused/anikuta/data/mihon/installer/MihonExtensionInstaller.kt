@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import com.confused.anikuta.core.common.Logger
-import com.confused.anikuta.data.extension.installer.ExtensionInstallService
 import com.confused.anikuta.data.mihon.model.MihonExtension
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -14,7 +13,7 @@ import java.io.File
 
 /**
  * Downloads a Mihon extension APK and dispatches it to the SHARED
- * [ExtensionInstallService] (ROUND 209, Part B) — the manga twin of
+ * [MihonInstallService] (ROUND 209, Part B) — the manga twin of
  * `ExtensionInstaller`, with the same ROUND 93 (D-642) split:
  *
  *  • [downloadToTemp] — just the download (parallel-safe; progress streamed).
@@ -22,9 +21,9 @@ import java.io.File
  *    prompt per call; the manager awaits the terminal result).
  *  • [onInstallSettled] / [sweepAbandonedTempApks] — the page-exit hygiene.
  *
- * The service itself is ecosystem-agnostic (APK path + package name in),
- * so both ecosystems share the one foreground-install implementation and
- * its stopSelf(startId) race fix. The MANIFEST already declares it.
+ * The service reuses the shared PackageInstallerBackend + the
+ * stopSelf(startId) race fix; it is declared in the app manifest beside
+ * the anime one.
  *
  * CORE_RULES §20: logged with tag "Anikuta:Data:Mihon:Installer".
  */
@@ -78,7 +77,7 @@ class MihonExtensionInstaller(
     /** Hands a DOWNLOADED apk to the shared install service (ONE prompt). */
     fun dispatchInstall(tempFile: File, extension: MihonExtension.Available) {
         dispatchedApks[extension.pkgName] = tempFile.absolutePath
-        val serviceIntent = ExtensionInstallService.newIntent(
+        val serviceIntent = MihonInstallService.newIntent(
             context,
             tempFile.absolutePath,
             extension.pkgName,

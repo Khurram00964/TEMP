@@ -59,6 +59,11 @@ import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import com.confused.anikuta.data.cloudstream.CloudstreamPluginManager
 import com.confused.anikuta.data.cloudstream.repo.CloudstreamRepo
 import com.confused.anikuta.data.cloudstream.repo.CloudstreamRepoApi
+import com.confused.anikuta.data.mihon.repo.MihonRepo
+import com.confused.anikuta.data.mihon.repo.MihonRepoApi
+import com.confused.anikuta.data.mihon.repo.MihonRepoRepository
+import com.confused.anikuta.data.mihon.repo.MihonRepoVerification
+import com.confused.anikuta.data.mihon.trust.MihonTrustService
 import com.confused.anikuta.data.cloudstream.repo.CloudstreamRepoRepository
 import com.confused.anikuta.data.cloudstream.repo.CsRepoVerificationResult
 import com.confused.anikuta.data.extension.repo.ExtensionRepo
@@ -98,6 +103,10 @@ fun ExtensionRepoSettingsScreen(
     csRepoRepository: CloudstreamRepoRepository = koinInject(),
     csRepoApi: CloudstreamRepoApi = koinInject(),
     csManager: CloudstreamPluginManager = koinInject(),
+    // ROUND 209 (Part B): the Mihon repo store/api/trust for the third detection branch.
+    mihonRepoRepository: MihonRepoRepository = koinInject(),
+    mihonRepoApi: MihonRepoApi = koinInject(),
+    mihonTrustService: MihonTrustService = koinInject(),
 ) {
     val repos by repoRepository.repos.collectAsState()
     val csRepos by csRepoRepository.repos.collectAsState()
@@ -109,6 +118,8 @@ fun ExtensionRepoSettingsScreen(
     var isVerifying by remember { mutableStateOf(false) }
     var verificationError by remember { mutableStateOf<String?>(null) }
     var deleteCsRepoTarget by remember { mutableStateOf<CloudstreamRepo?>(null) }
+    val mihonRepos by mihonRepoRepository.repos.collectAsState()
+    var deleteMihonRepoTarget by remember { mutableStateOf<MihonRepo?>(null) }
 
     val listState = rememberLazyListState()
     // ROUND 98 (D-673): derivedStateOf — the raw two-state read invalidated this
@@ -119,7 +130,7 @@ fun ExtensionRepoSettingsScreen(
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 20 }
     }
 
-    val totalRepos = repos.size + csRepos.size
+    val totalRepos = repos.size + csRepos.size + mihonRepos.size
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.screenBackground)) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -180,6 +191,20 @@ fun ExtensionRepoSettingsScreen(
                                     }
                                 },
                                 onDelete = { deleteCsRepoTarget = repo },
+                            )
+                        }
+                        // ── Mihon repositories (ROUND 209, Part B) ──
+                        items(mihonRepos, key = { "mihon-${it.baseUrl}" }, contentType = { "repoRow" }) { repo ->
+                            RepoRow(
+                                name = repo.name.ifEmpty { repo.baseUrl },
+                                url = repo.baseUrl,
+                                typeLabel = "Mihon",
+                                isCloudstream = false,
+                                isHidden = repo.hidden,
+                                onToggleHidden = {
+                                    mihonRepoRepository.setHidden(repo.baseUrl, !repo.hidden)
+                                },
+                                onDelete = { deleteMihonRepoTarget = repo },
                             )
                         }
                         // Round 82 (D-574): discoverability hint for the
@@ -249,7 +274,7 @@ fun ExtensionRepoSettingsScreen(
                         placeholder = { Text("https://raw.githubusercontent.com/...") },
                         supportingText = {
                             Text(
-                                "Aniyomi repository base URL or CloudStream repo.json URL — detected automatically.",
+                                "Aniyomi / Mihon repository base URL or CloudStream repo.json URL — detected automatically.",
                                 fontFamily = RobotoFamily,
                                 fontSize = 11.sp,
                             )
@@ -325,9 +350,24 @@ fun ExtensionRepoSettingsScreen(
                                         showAddDialog = false
                                     }
                                     is RepoVerificationResult.Error -> {
-                                        verificationError =
-                                            "Unrecognized repository. Paste a CloudStream repo.json URL " +
-                                                "(…/repo.json) or an Aniyomi repository base URL."
+                                        // 3) Mihon index (legacy JSON or modern index.pb)?
+                                        when (val mihonResult = mihonRepoApi.verifyRepo(url)) {
+                                            is MihonRepoVerification.Ok -> {
+                                                mihonRepoRepository.insert(mihonResult.repo)
+                                                if (mihonResult.signingKey.isNotBlank()) {
+                                                    mihonTrustService.registerStoreSigningKey(
+                                                        mihonResult.repo.baseUrl,
+                                                        mihonResult.signingKey,
+                                                    )
+                                                }
+                                                showAddDialog = false
+                                            }
+                                            is MihonRepoVerification.Error -> {
+                                                verificationError =
+                                                    "Unrecognized repository. Paste a CloudStream repo.json URL " +
+                                                        "(…/repo.json), an Aniyomi/Mihon base URL, or a Mihon index.pb URL."
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -343,6 +383,42 @@ fun ExtensionRepoSettingsScreen(
                     onClick = { showAddDialog = false },
                     enabled = !isVerifying,
                 ) {
+                    Text("Cancel", fontFamily = RobotoFamily)
+                }
+            },
+        )
+    }
+
+    // Mihon repo delete confirmation (ROUND 209, Part B): the repository
+    // entry goes; its installed extensions stay installed (installed rows
+    // outlive the repo, exactly like the CloudStream doctrine).
+    deleteMihonRepoTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteMihonRepoTarget = null },
+            title = {
+                Text(
+                    "Delete repository?",
+                    fontFamily = RobotoFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            },
+            text = {
+                Text(
+                    "\"${target.name.ifEmpty { target.baseUrl }}\" will be removed. Its installed Mihon extensions stay installed and keep working.",
+                    fontFamily = RobotoFamily,
+                    fontSize = 14.sp,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    mihonRepoRepository.delete(target.baseUrl)
+                    deleteMihonRepoTarget = null
+                }) {
+                    Text("Delete", fontFamily = RobotoFamily, fontWeight = FontWeight.ExtraBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteMihonRepoTarget = null }) {
                     Text("Cancel", fontFamily = RobotoFamily)
                 }
             },
