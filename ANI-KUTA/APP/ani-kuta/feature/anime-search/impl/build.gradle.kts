@@ -18,6 +18,8 @@ dependencies {
     implementation(project(":core:tracker-api"))  // ROUND 168: the Tracker supertypes (BaseTracker) must be on the classpath for the tracker-backed sources
     implementation(project(":core:content"))  // ROUND 169: the metadata details DB linking (ContentRepository/Record/Details)
     implementation(project(":core:tracker-mal"))  // ROUND 168 (Phase E): the MAL search source
+    implementation(project(":core:provider-api"))  // ROUND 209 (Part C): the ImageExtensionProvider facade
+    implementation(project(":data:mihon"))  // ROUND 209 (Part C): the Mihon manager behind the search mode
     implementation(project(":core:tracker-simkl"))  // ROUND 168 (Phase E): the Simkl search source
     implementation(project(":core:common"))
     implementation(project(":core:data-cache"))  // D-278: offline trending fallback (browse_cache)

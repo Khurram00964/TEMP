@@ -148,6 +148,7 @@ fun SearchScreen(
     // ROUND 165: the search-page customizability (read internally — the grids
     // re-derive on the Settings toggle).
     val searchPrefs = org.koin.compose.koinInject<com.confused.anikuta.core.preferences.SearchPreferences>()
+    val appPreferences = org.koin.compose.koinInject<com.confused.anikuta.core.preferences.AppPreferences>()
     val resultTitleStyle by searchPrefs.resultTitleStyleFlow.collectAsState()
     // ROUND 168 (Phase G): the user's customization set — the rating badge,
     // the details line, the grid density, the recents strip.
@@ -167,6 +168,10 @@ fun SearchScreen(
     AmbientContentBinder(ambientCovers)
     val query by viewModel.query.collectAsState()
     val source by viewModel.source.collectAsState()
+    // ROUND 209 (Part C): the anime/manga mode (null contentMode hides the
+    // switch row when the manga mode is disabled in preferences).
+    val contentMode by viewModel.contentMode.collectAsState()
+    val mangaEnabled by appPreferences.mangaEnabledFlow().collectAsState(initial = appPreferences.mangaEnabled)
     val sort by viewModel.sort.collectAsState()
     val recents by viewModel.recents.collectAsState()
     val pendingFilters by viewModel.pendingFilters.collectAsState()
@@ -367,6 +372,8 @@ fun SearchScreen(
             selectedExtensionSourceName = selectedExtensionSourceName,
             onDataSourceClick = { showDataSourcePicker = true },
             selectedDataSourceName = selectedDataSourceName,
+            contentMode = if (mangaEnabled) contentMode else null,
+            onContentModeSelect = viewModel::onContentModeChange,
         )
 
         // Scrollable content

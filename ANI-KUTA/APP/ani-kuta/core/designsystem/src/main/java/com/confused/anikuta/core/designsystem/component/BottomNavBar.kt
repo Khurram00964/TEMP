@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -99,8 +100,14 @@ fun AnikutaBottomNavBar(
      * instead of the normal nav items.
      */
     selectionModeContent: (@Composable () -> Unit)? = null,
+    /**
+     * ROUND 209 (Part C/H): the Anime|Manga segmented switch, rendered as a
+     * SECOND pill floating above the nav pill when non-null. Null = hidden
+     * (the manga mode is disabled — the bar is exactly as before).
+     */
+    modeSwitchContent: (@Composable () -> Unit)? = null,
 ) {
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             // D-563: clear the system navigation bar FIRST (buttons or the
@@ -108,8 +115,24 @@ fun AnikutaBottomNavBar(
             // then the design's fixed floating margin on top of it.
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 16.dp),
-        contentAlignment = Alignment.BottomCenter,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // ROUND 209 (Part C/H): the mode switch pill ABOVE the nav pill.
+        if (modeSwitchContent != null) {
+            Surface(
+                color = Color.Transparent,
+                shape = BottomNavPillShape,
+                modifier = Modifier.glass(
+                    shape = BottomNavPillShape,
+                    fallback = MaterialTheme.colorScheme.surfaceVariant,
+                    blurRadius = 28.dp,
+                ),
+                shadowElevation = 8.dp,
+            ) {
+                modeSwitchContent()
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         Surface(
             // ROUND 193: the bar is real glass - the backdrop blurs under it.
             color = Color.Transparent,

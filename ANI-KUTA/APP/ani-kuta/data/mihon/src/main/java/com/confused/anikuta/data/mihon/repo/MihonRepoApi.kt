@@ -1,5 +1,7 @@
 package com.confused.anikuta.data.mihon.repo
 
+@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+
 import com.confused.anikuta.core.common.Logger
 import com.confused.anikuta.data.mihon.model.MihonExtension
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +35,6 @@ import java.util.zip.GZIPInputStream
  *
  * CORE_RULES §20: logged with tag "Anikuta:Data:Mihon:RepoApi".
  */
-@OptIn(ExperimentalSerializationApi::class)
 class MihonRepoApi(
     private val client: OkHttpClient,
     private val json: Json = Json { ignoreUnknownKeys = true },
@@ -224,80 +225,79 @@ class MihonRepoApi(
 
     // ── Wire DTOs ──────────────────────────────────────────────────────────
 
-    @Serializable
-    private data class LegacyEntry(
-        val name: String,
-        val pkg: String,
-        val apk: String,
-        val lang: String,
-        val code: Long,
-        val version: String,
-        val nsfw: Int = 0,
-        val sources: List<LegacySource>? = null,
-    )
-
-    @Serializable
-    private data class LegacySource(
-        val id: Long,
-        val lang: String,
-        val name: String,
-        val baseUrl: String,
-    )
-
     /**
      * The modern store index (verified against the live Keiyoushi index.pb):
      * name(1), badgeLabel(2), signingKey(3), contact(4), iconUrl(5),
      * extensionList(101, a nested message), extensionListUrl(102).
      */
-    @Serializable
-    private data class NetworkExtensionStore(
-        @kotlinx.serialization.protobuf.ProtoNumber(1) val name: String? = null,
-        @kotlinx.serialization.protobuf.ProtoNumber(2) val badgeLabel: String? = null,
-        @kotlinx.serialization.protobuf.ProtoNumber(3) val signingKey: String? = null,
-        @kotlinx.serialization.protobuf.ProtoNumber(4) val contact: NetworkContact? = null,
-        @kotlinx.serialization.protobuf.ProtoNumber(5) val iconUrl: String? = null,
-        @kotlinx.serialization.protobuf.ProtoNumber(101) val extensionListBytes: ByteArray? = null,
-        @kotlinx.serialization.protobuf.ProtoNumber(102) val extensionListUrl: String? = null,
-    )
+@Serializable
+private data class NetworkExtensionStore(
+    @ProtoNumber(1) val name: String? = null,
+    @ProtoNumber(2) val badgeLabel: String? = null,
+    @ProtoNumber(3) val signingKey: String? = null,
+    @ProtoNumber(4) val contact: NetworkContact? = null,
+    @ProtoNumber(5) val iconUrl: String? = null,
+    @ProtoNumber(101) val extensionListBytes: ByteArray? = null,
+    @ProtoNumber(102) val extensionListUrl: String? = null,
+)
 
-    @Serializable
-    private data class NetworkContact(
-        @kotlinx.serialization.protobuf.ProtoNumber(1) val website: String? = null,
-        @kotlinx.serialization.protobuf.ProtoNumber(2) val discord: String? = null,
-    )
+@Serializable
+private data class NetworkContact(
+    @ProtoNumber(1) val website: String? = null,
+    @ProtoNumber(2) val discord: String? = null,
+)
 
-    /** The extension list message: repeated Extension at field 1. */
-    @Serializable
-    private data class NetworkExtensionList(
-        @kotlinx.serialization.protobuf.ProtoNumber(1) val extensions: List<NetworkExtension> = emptyList(),
-    )
+/** The extension list message: repeated Extension at field 1. */
+@Serializable
+private data class NetworkExtensionList(
+    @ProtoNumber(1) val extensions: List<NetworkExtension> = emptyList(),
+)
 
-    @Serializable
-    private data class NetworkExtension(
-        @kotlinx.serialization.protobuf.ProtoNumber(1) val name: String? = null,
-        @kotlinx.serialization.protobuf.ProtoNumber(2) val packageName: String? = null,
-        @kotlinx.serialization.protobuf.ProtoNumber(3) val resources: NetworkResources? = null,
-        @kotlinx.serialization.protobuf.ProtoNumber(4) val extensionLib: String? = null,
-        @kotlinx.serialization.protobuf.ProtoNumber(5) val versionCode: Long? = null,
-        @kotlinx.serialization.protobuf.ProtoNumber(6) val versionName: String? = null,
-        @kotlinx.serialization.protobuf.ProtoNumber(7) val contentWarning: Int? = null,
-        @kotlinx.serialization.protobuf.ProtoNumber(8) val sources: List<NetworkSource>? = null,
-    )
+@Serializable
+private data class NetworkExtension(
+    @ProtoNumber(1) val name: String? = null,
+    @ProtoNumber(2) val packageName: String? = null,
+    @ProtoNumber(3) val resources: NetworkResources? = null,
+    @ProtoNumber(4) val extensionLib: String? = null,
+    @ProtoNumber(5) val versionCode: Long? = null,
+    @ProtoNumber(6) val versionName: String? = null,
+    @ProtoNumber(7) val contentWarning: Int? = null,
+    @ProtoNumber(8) val sources: List<NetworkSource>? = null,
+)
 
-    @Serializable
-    private data class NetworkResources(
-        @kotlinx.serialization.protobuf.ProtoNumber(1) val apkUrl: String? = null,
-        @kotlinx.serialization.protobuf.ProtoNumber(2) val iconUrl: String? = null,
-    )
+@Serializable
+private data class NetworkResources(
+    @ProtoNumber(1) val apkUrl: String? = null,
+    @ProtoNumber(2) val iconUrl: String? = null,
+)
 
-    @Serializable
-    private data class NetworkSource(
-        @kotlinx.serialization.protobuf.ProtoNumber(1) val id: Long? = null,
-        @kotlinx.serialization.protobuf.ProtoNumber(2) val name: String? = null,
-        @kotlinx.serialization.protobuf.ProtoNumber(3) val language: String? = null,
-        @kotlinx.serialization.protobuf.ProtoNumber(4) val homeUrl: String? = null,
-    )
-}
+@Serializable
+private data class NetworkSource(
+    @ProtoNumber(1) val id: Long? = null,
+    @ProtoNumber(2) val name: String? = null,
+    @ProtoNumber(3) val language: String? = null,
+    @ProtoNumber(4) val homeUrl: String? = null,
+)
+
+@Serializable
+private data class LegacyEntry(
+    val name: String,
+    val pkg: String,
+    val apk: String,
+    val lang: String,
+    val code: Long,
+    val version: String,
+    val nsfw: Int = 0,
+    val sources: List<LegacySource>? = null,
+)
+
+@Serializable
+private data class LegacySource(
+    val id: Long,
+    val lang: String,
+    val name: String,
+    val baseUrl: String,
+)
 
 /** The verification verdict for a candidate repo URL (the add-repo dialog). */
 sealed interface MihonRepoVerification {

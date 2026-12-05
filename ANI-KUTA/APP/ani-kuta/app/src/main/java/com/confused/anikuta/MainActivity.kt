@@ -696,6 +696,20 @@ fun AppRoot() {
         ?: "browse"
     var currentTab by remember { mutableStateOf(startTab) }
 
+    // ── ROUND 209 (Parts C/H): the anime/manga mode shell ──
+    // The mode is a persisted preference; the bottom-bar switch + the
+    // search-top switch both write it. The initial key respects it: a
+    // manga-form launch (or a persisted manga mode) starts on the manga
+    // home even before the wizard's mode step exists (Part H adds the
+    // step; the pref already carries the choice).
+    val mangaModeFlow = remember { appPreferences.contentModeFlow() }
+    val contentModeState by mangaModeFlow.collectAsState(initial = appPreferences.contentMode)
+    val mangaEnabledState by remember { appPreferences.mangaEnabledFlow() }
+        .collectAsState(initial = appPreferences.mangaEnabled)
+    fun setContentMode(mode: String) {
+        appPreferences.contentMode = mode
+    }
+
     // D-143: Library selection mode state — shared between LibraryScreen + AppRoot.
     val librarySelectionMode = remember { LibrarySelectionMode() }
 
@@ -854,6 +868,7 @@ fun AppRoot() {
         // D-403: the first run starts in the WIZARD, not a tab.
         val initialKey: NavKey = when {
             !appPreferences.onboardingCompleted -> OnboardingKey
+            appPreferences.mangaEnabled && appPreferences.contentMode == "manga" -> MangaBrowseKey
             startTab == "library" -> AnimeLibraryKeyImpl
             else -> AnimeBrowseKey
         }
@@ -1794,6 +1809,20 @@ fun AppRoot() {
                     )
                 },
                 onNavigateToExtensionAnime = { sourceId, sourceKey, animeUrl, title, thumbnailUrl, year ->
+                    // ROUND 209 (Part C): manga results (sourceKey "mihon:<id>")
+                    // open the manga details page, never the anime one.
+                    if (sourceKey != null && sourceKey.startsWith("mihon:")) {
+                        pushKey(
+                            MangaDetailsKey(
+                                sourceId = sourceId,
+                                mangaUrl = animeUrl,
+                                title = title,
+                                thumbnailUrl = thumbnailUrl,
+                                transitionKey = searchCoverKey(thumbnailUrl),
+                            ),
+                        )
+                        return@SearchScreen
+                    }
                     // CloudStream V2: CS results open the EXACT SAME details
                     // screen as aniyomi results — the source bridge (registered
                     // in ExtensionManager under the stable CS id) makes the
@@ -2476,6 +2505,32 @@ fun AppRoot() {
                 },
                 modifier = Modifier.align(Alignment.BottomCenter),
                 selectionModeContent = selectionContent,
+                // ROUND 209 (Part C/H): the Anime | Manga switch pill above
+                // the nav pill — visible only when the manga mode is enabled.
+                modeSwitchContent = if (mangaEnabledState) {
+                    {
+                        com.confused.anikuta.feature.mangabrowse.ModeSwitchPill(
+                            contentMode = contentModeState,
+                            onSelect = { mode ->
+                                setContentMode(mode)
+                                // Mode switch REPLACES the root (the ContentMode
+                                // doc's mechanism): clear + push the mode's home.
+                                backstack.clear()
+                                if (mode == "manga") {
+                                    currentTab = "browse"
+                                    pushKey(MangaBrowseKey)
+                                } else {
+                                    pushKey(
+                                        if (appPreferences.lastTab == "library") AnimeLibraryKeyImpl
+                                        else AnimeBrowseKey,
+                                    )
+                                }
+                            },
+                        )
+                    }
+                } else {
+                    null
+                },
             )
         }
 

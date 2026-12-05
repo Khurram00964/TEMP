@@ -1,5 +1,6 @@
 package com.confused.anikuta.feature.animesearch
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -108,6 +109,10 @@ fun SearchTopBar(
     // movies/series data sources; the button hides for them.
     showFilters: Boolean = true,
     selectedDataSourceName: String? = null,
+    // ROUND 209 (Part C): the anime/manga mode switch (null = hidden - the
+    // manga mode is not enabled, the bar stays exactly as before).
+    contentMode: String? = null,
+    onContentModeSelect: (String) -> Unit = {},
 ) {
     val titleFontSize by animateFloatAsState(
         targetValue = if (collapsed) 26f else 36f,
@@ -178,6 +183,28 @@ fun SearchTopBar(
                             modifier = Modifier
                                 .width(sourceWidth)
                                 .alpha(sourceAlpha),
+                        )
+                    }
+                }
+            }
+
+            // ── ROUND 209 (Part C): the mode switch row — Anime | Manga.
+            // Row 1 is full (title + animated toggle), so the switch gets its
+            // own row, following Row 2/3's AnimatedVisibility pattern. Only
+            // rendered when the manga mode is enabled (contentMode != null).
+            if (contentMode != null) {
+                AnimatedVisibility(
+                    visible = !collapsed,
+                    enter = fadeIn(animationSpec = tween(Motion.DurationStandard, easing = FastOutSlowInEasing)) +
+                        expandVertically(animationSpec = tween(Motion.DurationStandard, easing = FastOutSlowInEasing)),
+                    exit = fadeOut(animationSpec = tween(Motion.DurationShort, easing = FastOutSlowInEasing)) +
+                        shrinkVertically(animationSpec = tween(Motion.DurationShort, easing = FastOutSlowInEasing)),
+                ) {
+                    Column {
+                        Spacer(Modifier.padding(top = 6.dp))
+                        ModeSwitchRow(
+                            contentMode = contentMode,
+                            onSelect = onContentModeSelect,
                         )
                     }
                 }
@@ -593,5 +620,79 @@ private fun SearchBar(
                 }
             }
         }
+    }
+}
+
+/**
+ * ROUND 209 (Part C): the Anime | Manga segmented switch for the search
+ * top bar. Two quiet segments in one pill shell; the active segment is the
+ * primary fill. Tapping re-roots the search surface (the VM flips the mode
+ * and re-runs the active query against the other ecosystem's sources).
+ */
+@Composable
+private fun ModeSwitchRow(
+    contentMode: String,
+    onSelect: (String) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        ModeSegment(
+            label = "Anime",
+            selected = contentMode != "manga",
+            modifier = Modifier.weight(1f),
+            onClick = { onSelect("anime") },
+        )
+        ModeSegment(
+            label = "Manga",
+            selected = contentMode == "manga",
+            modifier = Modifier.weight(1f),
+            onClick = { onSelect("manga") },
+        )
+    }
+}
+
+@Composable
+private fun ModeSegment(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val backgroundColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            Color.Transparent
+        },
+        animationSpec = tween(200),
+        label = "modeSegmentColor",
+    )
+    androidx.compose.material3.Surface(
+        color = backgroundColor,
+        shape = RoundedCornerShape(11.dp),
+        modifier = modifier,
+        onClick = onClick,
+    ) {
+        Text(
+            text = label,
+            fontFamily = RobotoFamily,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = if (selected) {
+                MaterialTheme.colorScheme.onPrimary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            modifier = Modifier
+                .padding(vertical = 7.dp)
+                .fillMaxWidth(),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
     }
 }

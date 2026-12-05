@@ -76,6 +76,8 @@ class SearchViewModel(
     // BEFORE the details route reads it (the v1.1.106 device bug: the
     // sparse rows never enriched, the descriptions blank).
     private val metadataContentRepository: com.confused.anikuta.core.content.ContentRepository,
+    // ROUND 209 (Part C): the manga facade (null in tests / when unregistered).
+    private val mangaProvider: com.confused.anikuta.core.providerapi.ImageExtensionProvider? = null,
 ) : ViewModel() {
 
     companion object {
@@ -135,6 +137,9 @@ class SearchViewModel(
 
         /** ROUND 163 (STEP-3): the persisted data-source kind (KEY_SEARCH_DATASOURCE). */
         private const val KEY_SEARCH_DATASOURCE = "search_data_source_kind"
+
+        /** ROUND 209 (Part C): the persisted anime/manga mode for the search surface. */
+        private const val KEY_SEARCH_CONTENT_MODE = "search_content_mode"
     }
 
     private val _uiState = MutableStateFlow<SearchUiState>(SearchUiState.Idle)
@@ -164,6 +169,28 @@ class SearchViewModel(
         DataSourceKind.fromId(preferenceStore.getString(KEY_SEARCH_DATASOURCE, DataSourceKind.ANILIST.id)),
     )
     val dataSource: StateFlow<DataSourceKind> = _dataSource.asStateFlow()
+
+    // ── ROUND 209 (Part C): the Anime | Manga mode (search surface) ──
+    // Persisted like the tab above. "anime" = the whole existing surface
+    // (unchanged); "manga" = results come from the Mihon provider (Part D
+    // opens the manga details on tap). The mode switch re-runs the active
+    // query against the other ecosystem — see onContentModeChange.
+    private val _contentMode = MutableStateFlow(
+        if (preferenceStore.getString(KEY_SEARCH_CONTENT_MODE, "anime") == "manga") "manga" else "anime",
+    )
+    val contentMode: StateFlow<String> = _contentMode.asStateFlow()
+
+    fun onContentModeChange(mode: String) {
+        val normalized = if (mode == "manga") "manga" else "anime"
+        if (normalized == _contentMode.value) return
+        _contentMode.value = normalized
+        preferenceStore.putString(KEY_SEARCH_CONTENT_MODE, normalized)
+        if (_query.value.isNotBlank()) {
+            search(_query.value)
+        } else {
+            loadDefaults()
+        }
+    }
 
     /** The data sources' toggle-aware state (the picker grays a disabled one). */
     val tmdbEnabled: StateFlow<Boolean> = tmdbPreferences.enabledFlow
@@ -228,6 +255,8 @@ class SearchViewModel(
         MAL_SEARCH,
         TMDB_TRENDING,
         MAL_DEFAULTS,
+        // ROUND 209 (Part C): the manga facade pages (mode=manga).
+        MANGA_SEARCH,
         NONE,
     }
 
@@ -737,6 +766,11 @@ class SearchViewModel(
     }
 
     private fun search(q: String) {
+        // ROUND 209 (Part C): the manga mode routes through the Mihon facade.
+        if (_contentMode.value == "manga") {
+            searchManga(q)
+            return
+        }
         if (_source.value == SearchSource.EXTENSION) {
             if (_selectedKind.value == SelectedSourceKind.CLOUDSTREAM) {
                 searchCloudstream(q)
@@ -877,6 +911,12 @@ class SearchViewModel(
         if (_query.value.isNotBlank()) return
         if (defaultsJob?.isActive == true) return
         if (showingDefaults) return
+        // ROUND 209 (Part C): in manga mode the defaults are the first
+        // enabled Mihon source's popular page.
+        if (_contentMode.value == "manga") {
+            loadMangaDefaults()
+            return
+        }
         defaultsJob = if (_source.value == SearchSource.ANILIST) {
             when (_dataSource.value) {
                 DataSourceKind.TMDB -> loadTmdbDefaults()
@@ -890,6 +930,105 @@ class SearchViewModel(
             loadCloudstreamPopular()
         } else {
             loadExtensionPopular()
+        }
+    }
+
+    // ── ROUND 209 (Part C): the manga-mode machinery ─────────────────────
+    // Results map into the EXISTING ExtensionAnime grid model with a
+    // "mihon:<sourceId>" sourceKey, so the grid + paging render unchanged;
+    // the tap routes on the sourceKey prefix (MainActivity: mihon -> the
+    // manga details key, Part D).
+
+    private fun loadMangaDefaults() {
+        showingDefaults = true
+        val provider = mangaProvider
+        if (provider == null) {
+            _uiState.value = SearchUiState.ExtensionNotAvailable
+            return
+        }
+        val gen = beginRequest()
+        _uiState.value = SearchUiState.Loading
+        defaultsJob = viewModelScope.launch {
+            try {
+                val sources = provider.observeInstalledSources()
+                    .let { flow -> flow.firstOrNullOnce() }
+                val first = sources.firstOrNull()
+                if (first == null) {
+                    if (isCurrent(gen)) _uiState.value = SearchUiState.ExtensionNotAvailable
+                    return@launch
+                }
+                loadMangaPage(first, query = null, page = 1, gen = gen, isDefault = true)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Logger.e(TAG, e) { "Manga defaults failed: ${e.message}" }
+                if (isCurrent(gen)) _uiState.value = SearchUiState.Error
+            }
+        }
+    }
+
+    private fun searchManga(q: String) {
+        showingDefaults = false
+        val provider = mangaProvider
+        if (provider == null) {
+            _uiState.value = SearchUiState.ExtensionNotAvailable
+            return
+        }
+        val gen = beginRequest()
+        _uiState.value = SearchUiState.Loading
+        searchJob = viewModelScope.launch {
+            try {
+                val sources = provider.observeInstalledSources()
+                    .let { flow -> flow.firstOrNullOnce() }
+                val first = sources.firstOrNull()
+                if (first == null) {
+                    if (isCurrent(gen)) _uiState.value = SearchUiState.ExtensionNotAvailable
+                    return@launch
+                }
+                loadMangaPage(first, query = q, page = 1, gen = gen, isDefault = false)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Logger.e(TAG, e) { "Manga search failed for '$q': ${e.message}" }
+                if (isCurrent(gen)) _uiState.value = SearchUiState.Error
+            }
+        }
+    }
+
+    private suspend fun loadMangaPage(
+        source: com.confused.anikuta.core.providerapi.Source,
+        query: String?,
+        page: Int,
+        gen: Int,
+        isDefault: Boolean,
+    ) {
+        val provider = mangaProvider ?: run {
+            if (isCurrent(gen)) _uiState.value = SearchUiState.ExtensionNotAvailable
+            return
+        }
+        val contents = provider.fetchContentList(source, page, query)
+            .let { flow -> flow.firstOrNullOnce() }
+            .orEmpty()
+        if (!isCurrent(gen)) return
+        pagingMode = PagingMode.MANGA_SEARCH
+        lastLoadedPage = page
+        val results = contents.map { content ->
+            ExtensionAnime(
+                sourceId = source.sourceId.toLongOrNull() ?: 0L,
+                sourceName = source.name,
+                url = content.url ?: content.externalId,
+                title = content.title,
+                thumbnailUrl = content.thumbnailUrl,
+                sourceKey = "mihon:${source.sourceId}",
+                year = null,
+            )
+        }
+        _uiState.value = if (results.isEmpty() && page == 1) {
+            if (isDefault) SearchUiState.ExtensionNotAvailable else SearchUiState.Empty
+        } else {
+            SearchUiState.ExtensionSuccess(
+                results = results,
+                hasMore = results.isNotEmpty(),
+                loadingMore = false,
+            )
         }
     }
 
@@ -2352,6 +2491,39 @@ class SearchViewModel(
                         )
                     }
 
+                    // ROUND 209 (Part C): the manga facade pages.
+                    PagingMode.MANGA_SEARCH -> {
+                        val provider = mangaProvider
+                        val source = provider?.observeInstalledSources()
+                            ?.let { flow -> flow.firstOrNullOnce() }
+                            ?.firstOrNull()
+                        if (provider == null || source == null) {
+                            clearLoadingMore()
+                            return@launch
+                        }
+                        val contents = provider.fetchContentList(
+                            source,
+                            nextPage,
+                            query.takeIf { it.isNotBlank() },
+                        ).let { flow -> flow.firstOrNullOnce() }.orEmpty()
+                        appendExtension(
+                            contents.map { content ->
+                                ExtensionAnime(
+                                    sourceId = source.sourceId.toLongOrNull() ?: 0L,
+                                    sourceName = source.name,
+                                    url = content.url ?: content.externalId,
+                                    title = content.title,
+                                    thumbnailUrl = content.thumbnailUrl,
+                                    sourceKey = "mihon:${source.sourceId}",
+                                    year = null,
+                                )
+                            },
+                            mode,
+                            nextPage,
+                            hasMore = contents.isNotEmpty(),
+                        )
+                    }
+
                     PagingMode.CS_SEARCH -> {
                         if (providerName == null) {
                             clearLoadingMore()
@@ -2410,6 +2582,12 @@ class SearchViewModel(
      * deduped by the grids' key identity ("sourceKey|url"), the same D-304
      * duplicate-key crash guard the first pages use. An empty page ENDS paging.
      */
+    // ROUND 209 (Part C): one-shot collect for the facade flows (they emit
+    // exactly once by construction; first{} would throw on an empty flow in
+    // the no-source path, so the helper returns null instead).
+    private suspend fun <T> kotlinx.coroutines.flow.Flow<T>.firstOrNullOnce(): T? =
+        firstOrNullFlowImpl(this)
+
     private fun appendExtension(
         more: List<ExtensionAnime>,
         mode: PagingMode,
@@ -2939,3 +3117,15 @@ private fun com.confused.anikuta.core.trackersimkl.SimklMediaItem.toDataSourceRe
         overview = overview,
     )
 }
+
+/** The one-shot first-emission collector (null when the flow completes empty). */
+private suspend fun <T> firstOrNullFlowImpl(flow: kotlinx.coroutines.flow.Flow<T>): T? {
+    var result: T? = null
+    try {
+        flow.collect { result = it; throw kotlinx.coroutines.CancellationException("one-shot") }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        if (result == null) throw e
+    }
+    return result
+}
+
