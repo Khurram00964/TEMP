@@ -36,6 +36,7 @@ import kotlin.math.sin
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 
 /**
@@ -261,7 +262,7 @@ internal fun rememberFieldProbe(): FieldProbe? {
     val stops = 9
     return remember(spec, base, window) {
         FieldProbe(
-            position = androidx.compose.ui.layout.onGloballyPositioned { top.value = it.positionInWindow().y },
+            position = Modifier.onGloballyPositioned { top.value = it.positionInWindow().y },
             brush = { midFraction ->
                 val w = size.width.toFloat()
                 val y = top.value + size.height * midFraction

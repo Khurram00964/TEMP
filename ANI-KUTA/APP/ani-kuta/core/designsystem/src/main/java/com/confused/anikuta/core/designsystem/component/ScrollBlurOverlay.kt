@@ -78,7 +78,7 @@ fun ScrollBlurOverlay(
                 val raw = scrollOffset()
                 val t = (raw / fadeDistancePx).coerceIn(0f, 1f)
                 val smoothed = t * t * (3 - 2 * t)
-                compositStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                 this.alpha = smoothed
                 this.translationY = overlapPx
             }
