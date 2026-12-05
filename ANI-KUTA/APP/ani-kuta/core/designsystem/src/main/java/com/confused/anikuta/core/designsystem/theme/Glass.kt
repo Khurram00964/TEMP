@@ -67,6 +67,15 @@ fun Modifier.glassSource(): Modifier = hazeSource(LocalGlassSource.current.state
  * @param border draws the first screen's 1dp hairline (glassBorder) on an
  *               ambient style; a no-op under NORMAL (falls back to the
  *               fallback fill exactly as before).
+ * @param tintAlpha the tint's opacity. ROUND 194 (the device report: "the
+ *                  background is transparent for the bottom navigation bar and
+ *                  the more screen elements"): it is **1f - fully opaque**.
+ *                  Round 193 shipped 0.60 and 40% of whatever scrolled behind
+ *                  the surface showed through - a glass panel that lets you
+ *                  read the content under it is not glass, it is a hole. The
+ *                  blur stays wired behind the tint, so lowering this (say
+ *                  0.92) turns the panel into a faint-frost pane - the knob is
+ *                  here, deliberately, for that decision alone.
  */
 @Composable
 fun Modifier.glass(
@@ -74,22 +83,31 @@ fun Modifier.glass(
     fallback: Color,
     blurRadius: Dp = 24.dp,
     border: Boolean = true,
-    tintAlpha: Float = 0.60f,
+    tintAlpha: Float = 1f,
 ): Modifier {
     val ambient = LocalBackgroundStyle.current != BackgroundStyle.NORMAL
     if (!ambient) {
         return this.background(fallback, shape)
     }
-    val tint = fallback.copy(alpha = tintAlpha)
-    var m = this.hazeEffect(
-        state = LocalGlassSource.current.state,
-        style = HazeStyle(
-            backgroundColor = tint,
-            tints = listOf(HazeTint(MaterialTheme.colorScheme.glassBorder.copy(alpha = 0.35f))),
-            blurRadius = blurRadius,
-            noiseFactor = 0f,
-        ),
-    )
+    // The floor: an OPAQUE fill painted by us, so a glass panel can never
+    // depend on the blur library's internal draw order to hide its backdrop
+    // (round 193's device report: the bar and the More rows read transparent).
+    // A caller that WANTS a frosted pane passes tintAlpha < 1f: only then does
+    // the blur take over the fill (and the opaque floor is skipped, since it
+    // would defeat it).
+    var m = if (tintAlpha >= 1f) {
+        this.background(fallback, shape)
+    } else {
+        this.hazeEffect(
+            state = LocalGlassSource.current.state,
+            style = HazeStyle(
+                backgroundColor = fallback.copy(alpha = tintAlpha),
+                tints = listOf(HazeTint(MaterialTheme.colorScheme.glassBorder.copy(alpha = 0.35f))),
+                blurRadius = blurRadius,
+                noiseFactor = 0f,
+            ),
+        )
+    }
     if (border) {
         m = m.border(1.dp, MaterialTheme.colorScheme.glassBorder, shape)
     }
