@@ -2372,3 +2372,16 @@ Run **40000778322** (head 2a99ca40): **GREEN — VERIFIED** (queried via the API
   - REMAINING RISK (documented, needs the user's decision): the professional line and the debug line FORKED; the probes only add COLUMNS this build expects from the DB shapes the debug line produced. A table the professional DB lacks entirely, or a NOT-NULL column added without a default, would still surface on the device - so a professional release from this head should be device-tested over an installed v1.1.8 before it is declared safe.
 - **THE RELEASE:** v1.1.133/10233 (the bump 261bcef3; Build APK green). NOT device-tested.
 - **STILL OPEN:** the library settings section; the search sheets; the details 3-dot menu; the PLAYER chrome in both players.
+
+## Round 198 (2026-12-05) - THE PROFESSIONAL v1.1.9, BUILT (NOT PUBLISHED) + THE SCHEMA 140 BRIDGE
+- **THE USER'S ORDER:** they are satisfied with the UI; fix the v1.1.8 -> v1.1.9 database problem properly ("you can bump up our database version"); build ONLY the professional v1.1.9, publish nothing, download nothing on this PC, hand them a link; they test the update over the installed v1.1.8; then the official release (tags/assets/zips/website) follows.
+- **THE DATABASE DECISION (the bridge, not the downgrade guard alone):** version must be MONOTONIC. The professional v1.1.8 line's DB is schema **139**; this head's real migrations end at 7 (schema 8). 132 NO-OP migrations (8.sqm .. 139.sqm, each a comment + `SELECT 1;`) declare schema **140**:
+  - a v1.1.8 database (139) runs exactly one no-op and lands on 140, with `onDowngrade` no longer involved;
+  - `DatabaseDriverFactory.onUpgrade` runs `migrateSchemaIfNeeded` (the additive column probes) on that path, so columns this build expects but a September DB lacks get added;
+  - our own debug installs (8) run the same no-op chain once.
+  - The `onDowngrade` guard (round 197) stays as the defence for any future higher version.
+- **THE BUILD (Routine B, build-only):** branch `release/1.1.9` from the green head 8c89a98 + ONE bump commit b4ae6a24 (10109 / "1.1.9"); pushed the BRANCH, no tag; dispatched `release-build-once.yml` with ref=release/1.1.9, tag=v1.1.9 -> run **47528135589 SUCCESS**. Its gates passed: tag==versionName, keystore decode + keytool, all five signed variants, per-APK ABI sets, apksigner on each.
+  - The artifact: **`ani-kuta-v1.1.9-release-allabi`** (id 15936795677, 615,938,909 bytes, 90-day retention) - inside: `ani-kuta-v1.1.9-<abi>.apk` x5 (arm64-v8a, armeabi-v7a, x86, x86_64, universal), `SHA256SUMS.txt`, `ANI-KUTA-v1.1.9-RELEASE.zip`.
+  - Run URL: https://github.com/Khurram00964/TEMP/actions/runs/47528135589 (Artifacts section; a workflow artifact needs a signed-in download, so NOTHING was published anywhere).
+- **RESIDUAL RISK (the user's test answers it):** the professional and debug lines FORKED; a September DB may lack a TABLE (the probes only add columns) - a device update over the installed v1.1.8 is the proof. versionCode 10109 > 10108 and the same release keystore, so the install should be accepted in place.
+- **THE NEXT STEP AFTER THEIR CONFIRMATION:** the official release - tag `v1.1.9` on the official main, 11 assets (5 APK + 5 ZIP + sums), stable+latest, README links, site check. Needs the user's official-repo PAT.
