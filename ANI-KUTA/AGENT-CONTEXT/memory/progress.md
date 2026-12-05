@@ -2341,3 +2341,14 @@ Run **40000778322** (head 2a99ca40): **GREEN — VERIFIED** (queried via the API
 - **THE CAUSE:** round 193's `Modifier.glass` tinted at 0.60 - 40% of the scrolling content behind every surface showed through. A panel you can read the content through is a hole, not glass.
 - **THE FIX:** `Modifier.glass` paints an explicit OPAQUE floor (the caller's ground-tinted colour) + the hairline. The haze dependency stays (the user granted it) and takes over ONLY when a caller passes `tintAlpha < 1f` - the frosted-pane look is one argument away, by decision. Every current call site (the bottom bar, the More rows, the wizard's panels) is solid; Normal is unchanged.
 - **A NEW CI LESSON:** the tag's Release run failed at its own debug build with `Could not resolve dev.chrisbanes.haze:haze:1.6.10` (a transient Maven fetch - the SAME commit built green on main minutes earlier and the artifact exists; a `POST /actions/runs/<id>/rerun-failed-jobs` re-run is the right fix - no new tag, no twin release).
+
+## Round 195 (2026-12-05) - THE v1.1.130 DEVICE REPORT: THE GLASS DONE RIGHT (v1.1.131/10231 LIVE)
+- **THE REPORT:** the panels are no longer transparent (good) but they were supposed to be SLIGHTLY translucent; and in More, rows in a two-row section (Activities: History + Updates) TOUCH each other and read taller. "Handle everything throughout the application the way the very first screen does."
+- **BOTH CAUSES FOUND:**
+  - The tint: 0.60 was "transparent", 1.0 "not translucent at all". It is now **0.92 with the blur underneath** - a slight show-through of vague, blurred colour, never readable content.
+  - The row spacing: `Modifier.glass(...)` was applied BEFORE `.padding(...)` in the row's modifier chain, so the background painted across the vertical padding - two rows in a section met with no gap and the card read taller. The fill now comes AFTER the padding (one row = one card at its true height).
+  - The wizard's Later / skip pill now wears the same glass + hairline.
+- **A TOOLING FAILURE WORTH REMEMBERING:** the edit script carried three files' edits but called `wr()` for only ONE - it printed "ok" and the commit carried one file. The verify grep (which showed the OLD chain) was explained away instead of trusted. LESSON: every scripted edit must (a) write its file and (b) be grep-verified per file; a printed "ok" is not evidence.
+- **THE CI:** round 195's first commit a4211012 carried only the onboarding change (the two missing writes); the fix commit 77429336 carried Glass.kt + MoreListRow.kt; Build APK green (47517063594).
+- **THE RELEASE:** v1.1.131/10231 LIVE (the bump 52325b3e; Build APK + Release APK green; the release + the arm64 debug APK confirmed). NOT device-tested.
+- **STILL OPEN:** the library settings section; the search sheets (data source / source / filters / sorting); the details 3-dot menu; the PLAYER chrome in both players; the professional release v1.1.9 (awaiting the go + the user's official-repo PAT).
