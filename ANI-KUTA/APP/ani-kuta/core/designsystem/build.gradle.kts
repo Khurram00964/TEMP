@@ -21,8 +21,6 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     // D-223: Coil3 for loading cover images as Bitmaps for Palette extraction.
     implementation(libs.coil.compose)
-    // ROUND 193: the glass surfaces' backdrop blur.
-    implementation(libs.haze)
     implementation(libs.coil.network.okhttp)
     // D-223: Logger for color extraction logging.
     implementation(project(":core:common"))
