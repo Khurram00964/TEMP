@@ -45,6 +45,9 @@ object BootWatchdog {
         }
     }
 
+    /** The boot timeline, for a failure report written elsewhere (ROUND 205). */
+    fun timelineLines(): List<String> = synchronized(markers) { markers.toList() }
+
     /** The first composition applied — the watchdog disarms. */
     fun firstFrameRendered() {
         if (firstFrameSeen) return

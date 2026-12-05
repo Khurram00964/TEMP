@@ -62,7 +62,8 @@ class DatabaseDriverFactory(private val context: Context) {
                     // green never proved device green — a device-only API
                     // rule; no shipped statement may return rows via execSQL.
                     db.query("PRAGMA journal_mode=WAL").use { it.moveToFirst() }
-                    migrateSchemaIfNeeded(db)
+                    // ROUND 205: no chain is pending at onOpen - ensure everything.
+                    migrateSchemaIfNeeded(db, Int.MAX_VALUE)
                 }
 
                 // ROUND 145 (F1): the migration PRE-FLIGHT — the framework runs onUpgrade
@@ -77,7 +78,7 @@ class DatabaseDriverFactory(private val context: Context) {
                 // false on a missing table — and its upgrade path remains the documented
                 // one-time-uninstall cohort, v0.2.16-and-earlier.)
                 override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
-                    migrateSchemaIfNeeded(db)
+                    migrateSchemaIfNeeded(db, oldVersion)
                     migrateV5ShapeIfNeeded(db, oldVersion)
                     super.onUpgrade(db, oldVersion, newVersion)
                 }
@@ -122,6 +123,8 @@ class DatabaseDriverFactory(private val context: Context) {
                             "professional-line database opened by this build - reconciling the " +
                             "shape ourselves (SQLDelight's chain must never replay).",
                     )
+                    // ROUND 205: Int.MAX_VALUE - there is no pending chain on a
+                    // downgrade, so the probe ensures BOTH season columns.
                     // ROUND 201: DO NOT call super. Its generated migrate gates the
                     // .sqm chain by the TARGET version, so a high oldVersion replays
                     // the whole history - 4.sqm's "ADD COLUMN season_number" then
@@ -129,7 +132,7 @@ class DatabaseDriverFactory(private val context: Context) {
                     // crash). Only the additive, column-guarded probes run here; the
                     // user_version is left as it is, so this stays the path on every
                     // open until the next DB rebuild.
-                    migrateSchemaIfNeeded(db)
+                    migrateSchemaIfNeeded(db, Int.MAX_VALUE)
                 }
 
                 /**
@@ -164,7 +167,7 @@ class DatabaseDriverFactory(private val context: Context) {
                  * Checks for missing columns in various tables + adds them via ALTER TABLE.
                  * This is idempotent — only adds columns that don't exist.
                  */
-                private fun migrateSchemaIfNeeded(db: SupportSQLiteDatabase) {
+                private fun migrateSchemaIfNeeded(db: SupportSQLiteDatabase, oldVersion: Int) {
                     // ROUND 199: an index/cleanup statement that cannot run against a
                     // foreign (professional-line) shape is SKIPPED, not fatal - these
                     // statements only affect speed, never correctness, and a failed
@@ -374,14 +377,20 @@ class DatabaseDriverFactory(private val context: Context) {
                     // SQLiteException inside onUpgrade that boot-looped the upgrade.
                     // Ensure the column first, with the same honest default the v5
                     // cohort uses (its episode_number values are flattened, so season 1).
-                    if (!hasColumn(db, "watch_progress", "season_number")) {
-                        safeExec(db, "ALTER TABLE watch_progress ADD COLUMN season_number INTEGER NOT NULL DEFAULT 1")
-                    }
-                    // ROUND 201 (the second device log): the professional watch_progress
-                    // lacks episode_number TOO - the index error named it once
-                    // season_number existed. Same honest default as 4.sqm.
-                    if (!hasColumn(db, "watch_progress", "episode_number")) {
-                        safeExec(db, "ALTER TABLE watch_progress ADD COLUMN episode_number INTEGER NOT NULL DEFAULT 0")
+                    // ROUND 205 (the professional 4->8 black screen, round-204
+                    // analysis): those two columns are owned by 4.sqm on the
+                    // <=4 chain. Ensuring them here pre-chain made 4.sqm's own
+                    // ALTER throw "duplicate column" inside onUpgrade -> rollback
+                    // -> retry loop. Only ensure them when NO pending chain will
+                    // (oldVersion > 4: the v5 cohort skips 4.sqm; onDowngrade and
+                    // onOpen pass Int.MAX_VALUE).
+                    if (oldVersion > 4) {
+                        if (!hasColumn(db, "watch_progress", "season_number")) {
+                            safeExec(db, "ALTER TABLE watch_progress ADD COLUMN season_number INTEGER NOT NULL DEFAULT 1")
+                        }
+                        if (!hasColumn(db, "watch_progress", "episode_number")) {
+                            safeExec(db, "ALTER TABLE watch_progress ADD COLUMN episode_number INTEGER NOT NULL DEFAULT 0")
+                        }
                     }
                     // ── Phase DB-OPT: create new indexes (idempotent — IF NOT EXISTS) ──
                     // These add missing indexes for common query patterns.
