@@ -88,7 +88,10 @@ android {
             // context.packageName read follows the suffix automatically; the
             // committed anikuta-debug.keystore keeps all debug builds
             // cross-installable. The release build keeps the bare id.
-            applicationIdSuffix = ".debug"
+            // ROUND 202 (the migration test branch only): NO suffix, so this
+            // debug build shares com.confused.anikuta with the v1.1.8-era debug
+            // build and can UPDATE OVER it. Never ship this branch.
+            // applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             // ROUND 99 (D-674) — THE NON-DEBUGGABLE DEBUG LINE. Through
             // v1.1.55 the debug line carried AGP's default
