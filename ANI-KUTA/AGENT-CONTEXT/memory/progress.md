@@ -2290,3 +2290,17 @@ Run **40000778322** (head 2a99ca40): **GREEN — VERIFIED** (queried via the API
 - **NOT BUILT:** the non-anime Airs timeline - NOT an easy fit (the airs composition contract + the native TMDB/TVmaze titles carry no air-time data; TVmaze episode wiring needs its own design pass). Bangumi: dropped by the user.
 - **THE TOOL:** `anikuta-watch/run_errors.py <run_id>` downloads the run's LOG ARCHIVE (a zip) and prints the compiler errors - a 93 MB job log stalls.
 - **THE RELEASE:** v1.1.125/10225 LIVE (the bump b823ba6d on e8df56b5; Build APK + Release APK green; the release + the arm64 debug APK confirmed, no download). NOT device-tested - the field's look is the open question.
+
+## Round 190 (2026-12-05) - THE v1.1.125 DEVICE REPORT: THE FIRST SCREEN IS THE REFERENCE (v1.1.126/10226 LIVE)
+- **THE USER'S REPORT:** the welcome screen is perfect (a near-black ground, about #110B0D, the accent upper right + the ember lower left); every other screen sat on the theme's lighter dark (about #161220) - "ugly". Ordered: by default every screen looks like the first screen; the settings switch turns it off. Also: the hero meter is fine (10 by default, 40 with every type); the merged All genres is "perfect" BUT the tags row is missing; the next release in Airs today needs its OWN background (the left glow was not it); an on/off setting for Airs today; the library / search / settings headers did not take the background ("a complete breaking point"); the details page was cut in two.
+- **THE TWO CAUSES:** (1) the base - the field sat on the theme's background, not the welcome ground; (2) a REAL BUG - the field's description was provided by a CompositionLocal at the app root, which never reaches the SCREENS (siblings of the painter), so `headerScrim` fell back to the plain theme colour everywhere.
+- **THE BUILD:**
+  - `AmbientGround` (0xFF120B0D) + `AnikutaTheme(ambientGround)`: under an ambient style the dark scheme's background becomes the welcome ground - one base for every screen, header and scrim. Normal / light / the custom palette keep their own.
+  - `ambientSpec` = the welcome geometry (accent ~0.78x0.24 r0.55 20%; ember ~0.18x0.78 r0.48 10%; a seed shift + the slow drift); TOP keeps only the accent, stronger.
+  - The spec rides `AmbientContentState.spec` (written by `AmbientNavBackground` through a SideEffect, cleared on dispose) - the header rule reads it inside the screens.
+  - Details: `pageScheme` keeps the cover accent but takes the app's ground as background/surface.
+  - Airs today: the next release row = a primary tint (16%) + an accent outline card; `HomePreferences.airsTodayEnabled` (key `home_airs_today_enabled`, default true) -> `HomeViewModel.airsTodayEnabled` -> HomeScreen hides the section; Settings > Home page > Airs today gets "Show Airs today".
+  - All genres: the AniList tags row returns UNDER the merged list (while an AniList pool is selected).
+- **THE CI GATES:** #1 ea7e41d2 - a missing `kotlin.math.cos` import. #2 0ba46446 GREEN.
+- **THE RELEASE:** v1.1.126/10226 LIVE (the bump 06018539 on 0ba46446; both runs green; the release + the arm64 debug APK confirmed, no download). NOT device-tested.
+- **NOT DONE:** the welcome screen's ELEMENT styling (its glass feature rows) is not carried to the other screens - only its ground and its light; a separate screen-by-screen pass.

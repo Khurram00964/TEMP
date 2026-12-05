@@ -224,3 +224,28 @@ exact) and the 700ms crossfade between screens.
 
 The device look itself. The checklist in section 7 stands, with station 11 now
 expected by default (the wizard's later steps carry the field).
+
+## 9. ROUND 190 - the v1.1.125 device report: THE FIRST SCREEN IS THE REFERENCE
+
+**The report:** the welcome screen is "perfect" - a near-black ground (about
+#110B0D) with the accent glow upper right and the ember lower left. Every
+other screen sat on the theme's lighter dark (about #161220), a "Material 3"
+surface, so the field read as something else entirely. Ordered: by default
+every screen looks like the first screen; the settings switch turns it off.
+
+### What changed
+
+| Piece | As built |
+|---|---|
+| The ground | `AnikutaTheme(ambientGround = ...)`: under an ambient style the DARK scheme's `background` becomes `AmbientGround` (0xFF120B0D - the welcome screen's own base). One base for every screen, header, scrim and top bar - no seams to chase. Normal keeps the theme's background; light mode keeps its light background; the custom palette keeps its own |
+| The composition | `ambientSpec` = the welcome screen's geometry: the accent at about (0.78, 0.24), radius 0.55 of the width, 20%; the ember at about (0.18, 0.78), radius 0.48, 10%; each anchor shifted a little by the screen's seed; the slow drift is back (the header colour is a near match, not an exact one - the gradient is smooth enough that it does not read). TOP (home + details) keeps only the accent glow, stronger |
+| The bug behind "a complete breaking point" | the field's description was provided by a CompositionLocal at the app root, which never reaches the SCREENS (they are siblings of the painter, not its children). `headerScrim` therefore fell back to the plain theme colour on every screen. It now travels through the hoisted `AmbientContentState.spec` |
+| Details | the page keeps its cover accent but takes the app's ground as `background` / `surface` - its own page-tinted background was cutting the page in two |
+| Airs today | the next release is a card: a primary tint + an accent outline (the node pulse stays); Settings > Home page > Airs today gets a "Show Airs today" switch (`home_airs_today_enabled`) |
+| All genres | the AniList tags row returns UNDER the merged list while an AniList pool is selected |
+
+### The one thing still not done
+
+The welcome screen's ELEMENT styling (its glass feature rows) is not carried
+to the other screens - only its ground and its light. That is a separate,
+screen-by-screen design pass.
