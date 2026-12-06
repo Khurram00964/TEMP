@@ -28,5 +28,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.androidx.material.icons.extended)  // ROUND 209 fix: the filled icon set (MenuBook etc.)
     implementation(libs.kotlinx.coroutines.core)
 }
