@@ -106,10 +106,13 @@ fun ExtensionSourcePickerSheet(
     csSources: List<CsProviderSource> = emptyList(),
     selectedCsProvider: String? = null,
     onSelectCs: (String) -> Unit = {},
-    // ── ROUND 211: the manga mode source list (Mihon sources only). When
-    // non-empty the sheet shows ONLY these (the video ecosystems hidden) —
-    // the v1.1.136 report: in manga mode this sheet offered Aniyomi +
-    // CloudStream, which can never load manga.
+    // ── ROUND 211: the manga mode gate (Mihon sources only). When true the
+    // sheet shows ONLY these (the video ecosystems hidden) — the v1.1.136
+    // report: in manga mode this sheet offered Aniyomi + CloudStream, which
+    // can never load manga. ROUND 211-fix: the gate is the MODE, not the
+    // list's emptiness — with zero installed Mihon sources the sheet still
+    // shows the manga empty state, never the video lists.
+    mangaMode: Boolean = false,
     mangaSources: List<com.confused.anikuta.core.providerapi.Source> = emptyList(),
     selectedMangaSourceId: String? = null,
     onSelectManga: (String) -> Unit = {},
@@ -170,7 +173,15 @@ fun ExtensionSourcePickerSheet(
                 modifier = Modifier.padding(bottom = 12.dp, top = 16.dp),
             )
 
-            if (sources.isEmpty() && csSources.isEmpty() && mangaSources.isEmpty()) {
+            if (mangaMode && mangaSources.isEmpty()) {
+                Text(
+                    text = "No manga sources installed. Add a Mihon repository and install a source from Settings → Extensions → Mihon first.",
+                    fontFamily = RobotoFamily,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 24.dp),
+                )
+            } else if (sources.isEmpty() && csSources.isEmpty() && mangaSources.isEmpty()) {
                 Text(
                     text = "No trusted extension sources installed. Install extensions from Settings → Extensions first.",
                     fontFamily = RobotoFamily,
@@ -178,7 +189,7 @@ fun ExtensionSourcePickerSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 24.dp),
                 )
-            } else if (mangaSources.isNotEmpty()) {
+            } else if (mangaMode) {
                 // ROUND 211: the manga mode — Mihon sources ONLY (the video
                 // ecosystems can never load manga; offering them here was
                 // the v1.1.136 device complaint).

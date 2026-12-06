@@ -141,6 +141,11 @@ class SearchViewModel(
         /** ROUND 209 (Part C): the persisted anime/manga mode for the search surface. */
         private const val KEY_SEARCH_CONTENT_MODE = "search_content_mode"
 
+        /** ROUND 211-fix: the SHELL mode key (AppPreferences.KEY_CONTENT_MODE's
+         *  value, duplicated here — one key name, two constants, the D-540
+         *  duplication precedent) — the seed + the live-tracking source. */
+        private const val KEY_CONTENT_MODE = "content_mode"
+
         /** ROUND 211: the persisted selected Mihon source id (the manga twin
          *  of KEY_SELECTED_SOURCE_ID — the picker selection healing reads it
          *  the same way the aniyomi picker does). */
@@ -180,8 +185,17 @@ class SearchViewModel(
     // (unchanged); "manga" = results come from the Mihon provider (Part D
     // opens the manga details on tap). The mode switch re-runs the active
     // query against the other ecosystem — see onContentModeChange.
+    //
+    // ROUND 211-fix: TWO keys, one mode. The shell pill writes
+    // `content_mode` (AppPreferences.KEY_CONTENT_MODE); the search-top switch
+    // writes `search_content_mode` here. Without a bridge the two surfaces
+    // could disagree (pick manga in the pill, land on Search still anime —
+    // the exact v1.1.136 confusion). So: seed from the SHELL key (the app's
+    // mode), and write BOTH keys on every change; the init collector below
+    // tracks shell-key writes live (a pill flip while Search is composed
+    // re-slices in place).
     private val _contentMode = MutableStateFlow(
-        if (preferenceStore.getString(KEY_SEARCH_CONTENT_MODE, "anime") == "manga") "manga" else "anime",
+        if (preferenceStore.getString(KEY_CONTENT_MODE, "anime") == "manga") "manga" else "anime",
     )
     val contentMode: StateFlow<String> = _contentMode.asStateFlow()
 
@@ -190,10 +204,24 @@ class SearchViewModel(
         if (normalized == _contentMode.value) return
         _contentMode.value = normalized
         preferenceStore.putString(KEY_SEARCH_CONTENT_MODE, normalized)
+        preferenceStore.putString(KEY_CONTENT_MODE, normalized)
         if (_query.value.isNotBlank()) {
             search(_query.value)
         } else {
             loadDefaults()
+        }
+    }
+
+    /** ROUND 211-fix: tracks the shell pill's writes (`content_mode`) so the
+     *  search surface follows without a restart. */
+    private fun observeShellContentMode() {
+        viewModelScope.launch {
+            preferenceStore.stringFlow(KEY_CONTENT_MODE, "anime").collect { shellMode ->
+                val normalized = if (shellMode == "manga") "manga" else "anime"
+                if (normalized != _contentMode.value) {
+                    onContentModeChange(normalized)
+                }
+            }
         }
     }
 
@@ -418,6 +446,8 @@ class SearchViewModel(
     init {
         loadRecents()
         observeQuery()
+        // ROUND 211-fix: follow the shell pill's mode writes live.
+        observeShellContentMode()
         // D-248/D-258: load default (trending) content on first entry in
         // AniList mode — routed through loadDefaults() so it shares the
         // dedup guard with the debounced collector's initial blank emission.

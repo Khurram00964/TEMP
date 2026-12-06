@@ -913,8 +913,10 @@ fun SearchScreen(
                 }
             },
             // ROUND 211: in manga mode the sheet shows Mihon sources ONLY
-            // (the video ecosystems hidden — they cannot load manga).
-            mangaSources = if (isMangaMode) mangaSources else emptyList(),
+            // (the video ecosystems hidden — they cannot load manga). The
+            // gate is the MODE itself (an empty list stays gated).
+            mangaMode = isMangaMode,
+            mangaSources = mangaSources,
             selectedMangaSourceId = selectedMangaSourceId,
             onSelectManga = { id ->
                 viewModel.onSelectMangaSource(id)
