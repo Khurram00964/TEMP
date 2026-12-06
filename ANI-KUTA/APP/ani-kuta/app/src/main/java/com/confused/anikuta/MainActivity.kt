@@ -1788,7 +1788,11 @@ fun AppRoot() {
                 onOpenExtensions = { pushKey(com.confused.anikuta.feature.extensionssettings.ExtensionsSettingsKey(initialTab = "mihon")) },
             )
             // ROUND 209 (Part D placeholder until the details screen lands).
-            is MangaDetailsKey -> com.confused.anikuta.feature.mangadetails.MangaDetailsPlaceholder(currentKey)
+            is MangaDetailsKey -> com.confused.anikuta.feature.mangadetails.MangaDetailsScreen(
+                detailsKey = currentKey,
+                onBack = { pop() },
+                onOpenReader = { pushKey(it) },
+            )
             // ROUND 209 (Part E placeholder until the reader lands).
             is MangaReaderKey -> com.confused.anikuta.feature.mangaread.MangaReaderPlaceholder(currentKey)
             is AnimeSearchKey -> SearchScreen(
