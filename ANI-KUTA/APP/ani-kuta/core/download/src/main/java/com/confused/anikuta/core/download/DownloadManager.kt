@@ -157,6 +157,22 @@ interface DownloadManager {
      *   or `null` on failure (no DB row, unsupported extension, folder/IO
      *   failure — logged).
      */
+    /**
+     * ROUND 209 (Part F): enqueues ONE chapter download (the manga twin of
+     * [enqueueDownload]). The job carries the RESOLVED page list + per-page
+     * requests (the facade resolves them at enqueue time); the engine runs
+     * [ChapterDownloader] and publishes into `images/<Title>/chapters/`.
+     *
+     * @return the manga_download_queue row id.
+     */
+    suspend fun enqueueChapterDownload(job: ChapterDownloader.ChapterJob): Long
+
+    /** Whether a chapter is downloaded (by the chapter_key the reader uses). */
+    fun isChapterDownloaded(mainId: String, chapterKey: String): Boolean
+
+    /** The on-disk URI of a downloaded chapter (CBZ file or loose folder). */
+    fun getDownloadedChapterUri(mainId: String, chapterKey: String): String?
+
     suspend fun importManualSubtitle(
         mainId: String,
         episodeKey: String,

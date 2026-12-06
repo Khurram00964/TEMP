@@ -195,6 +195,15 @@ val downloadModule = module {
     // D-540: the manager is ONE instance serving TWO interfaces — the
     // concrete-type binding keeps both resolutions on the same object
     // (ContentResolver's identity-sync hook resolves it as ContentIdentitySync).
+    // ROUND 209 (Part F): the chapter downloader (pages -> temp -> CBZ/folder).
+    single {
+        ChapterDownloader(
+            context = androidContext(),
+            client = get<OkHttpClient>(HttpClientFactory.DOWNLOAD),
+            database = get(),
+            storage = get(),
+        )
+    }
     single { DefaultDownloadManager(
         context = androidContext(),
         queue = get(),
@@ -204,6 +213,8 @@ val downloadModule = module {
         preferences = get(),
         notifier = get(),
         activityTracker = get(),
+        chapterDownloader = get(),
+        database = get(),
         dashCache = get(),
         scope = get(named("downloadScope")),
     ) }

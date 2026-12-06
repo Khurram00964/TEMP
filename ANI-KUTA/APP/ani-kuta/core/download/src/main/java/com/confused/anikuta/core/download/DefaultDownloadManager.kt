@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.confused.anikuta.core.database.AnikutaDatabase
 
 /**
  * ROUND 150: a resolved AUDIO track for a downloaded episode — the audio
@@ -71,6 +72,8 @@ class DefaultDownloadManager(
      * cached spans through it. Nullable for tests (a DASH delete then skips
      * the purge + logs, the DB row still dies).
      */
+    private val chapterDownloader: ChapterDownloader,
+    private val database: AnikutaDatabase,
     private val dashCache: androidx.media3.datasource.cache.Cache? = null,
     /**
      * The private scope — survives app-backgrounding. The Koin module binds this as
@@ -344,6 +347,53 @@ class DefaultDownloadManager(
 
     override fun getDownloadedEpisodeUriByNumber(mainId: String, episodeNumber: Float): String? =
         store.getDownloadedVideoUriByNumber(mainId, episodeNumber)
+
+    // ── ROUND 209 (Part F): chapters ────────────────────────────────────────
+    // The chapter payloads land in the SAME downloaded_episode table (the
+    // scanner chairs them there), keyed by the chapter_key - so the queries
+    // below ride the store's existing lookups unchanged.
+
+    override fun isChapterDownloaded(mainId: String, chapterKey: String): Boolean =
+        store.isEpisodeDownloaded(mainId, chapterKey)
+
+    override fun getDownloadedChapterUri(mainId: String, chapterKey: String): String? =
+        store.getDownloadedVideoUri(mainId, chapterKey)
+
+    override suspend fun enqueueChapterDownload(job: ChapterDownloader.ChapterJob): Long {
+        DownloadLogger.i {
+            "enqueueChapterDownload — mainId=${job.mainId}, chapter=${job.chapterKey} (${job.pages.size} pages)"
+        }
+        activityTracker.track(
+            eventType = com.confused.anikuta.core.activitytracker.ActivityEventType.DOWNLOAD_START,
+            contentKey = job.mainId,
+            episodeKey = job.chapterKey,
+            route = "manga-details",
+            contentType = "manga",
+        )
+        DownloadService.start(context)
+        val now = System.currentTimeMillis()
+        val id = withContext(Dispatchers.IO) {
+            database.mangaQueries.enqueueChapterDownload(
+                main_id = job.mainId,
+                chapter_key = job.chapterKey,
+                chapter_number = job.chapterNumber.toDouble(),
+                chapter_name = job.chapterName,
+                chapter_url = job.chapterUrl,
+                scanlator = null,
+                source_id = job.sourceId,
+                page_list_json = job.pages.joinToString(prefix = "[", postfix = "]") { page ->
+                    val raw = page.imageUrl ?: page.url
+                    "\"" + raw.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+                },
+                save_as_cbz = if (job.saveAsCbz) 1L else 0L,
+                created_at = now,
+                updated_at = now,
+            )
+            job.taskId
+        }
+        chapterDownloader.download(job)
+        return id
+    }
 
     /**
      * D-539 (amended D-548): whether the downloaded episode is a DASH offline

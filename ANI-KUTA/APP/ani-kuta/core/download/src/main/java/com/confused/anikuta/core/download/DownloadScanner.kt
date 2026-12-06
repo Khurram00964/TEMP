@@ -354,6 +354,71 @@ class DownloadScanner(
                     }
                 }
 
+                // ── ROUND 209 (Part F): the manga chapter walk ──
+                // In images/<Title>/chapters/: `<Title> - C00001.cbz` files +
+                // `<Title> - C00001/` loose-page folders. Same chairing as the
+                // video walk: a chapter registers ONLY when its .data.json
+                // entry exists (no resurrecting orphans with derived keys);
+                // the row's videoUri carries the CBZ/folder URI (the reader
+                // resolves chapter payloads from it).
+                if (format == "images") {
+                    val chaptersDir = index["chapters"]?.takeIf { it.isDirectory }
+                    if (chaptersDir != null) {
+                        val chapterIndex = chaptersDir.listFiles().associateBy { it.name!! }
+                        for ((name, file) in chapterIndex) {
+                            val isCbz = file.isFile && name.lowercase().endsWith(".cbz")
+                            val isChapterFolder = file.isDirectory &&
+                                CHAPTER_NAME_REGEX.containsMatchIn(name)
+                            if (!isCbz && !isChapterFolder) continue
+                            val derivedNumber = deriveChapterNumber(name) ?: continue
+                            val existing = existingEpisodesByNum[derivedNumber.toDouble()]
+                            if (existing == null) {
+                                DownloadLogger.w {
+                                    "scan — orphan chapter '$name' in ${contentDir.name} " +
+                                        "has no matching .data.json entry; skipping"
+                                }
+                                continue
+                            }
+                            if (rebuiltEpisodes.any { it.episodeKey == existing.episodeKey }) continue
+                            val chapterBytes = if (isCbz) {
+                                file.length()
+                            } else {
+                                file.listFiles().sumOf { it.length() }
+                            }
+                            store.insertDownloadedEpisode(
+                                DownloadedEpisode(
+                                    content = DownloadContentInfo(
+                                        mainId = dataJson.mainId,
+                                        contentId = dataJson.contentId,
+                                        title = dataJson.title,
+                                        coverUrl = dataJson.coverUrl,
+                                        coverColor = null,
+                                        contentFormat = dataJson.contentFormat,
+                                        contentType = dataJson.contentType,
+                                    ),
+                                    episode = DownloadEpisodeInfo(
+                                        episodeKey = existing.episodeKey,
+                                        episodeNumber = existing.episodeNumber.toFloat(),
+                                        name = existing.episodeName ?: name,
+                                        description = existing.episodeDescription,
+                                    ),
+                                    videoUri = file.uri.toString(),
+                                    subtitleUris = emptyList(),
+                                    sizeBytes = chapterBytes,
+                                    quality = existing.quality,
+                                    completedAt = existing.downloadedAt,
+                                ),
+                            )
+                            scannedEpisodeKeys.add(dataJson.mainId to existing.episodeKey)
+                            episodeCount++
+                            rebuiltEpisodes += existing.copy(
+                                videoUri = file.uri.toString(),
+                                fileSize = chapterBytes,
+                            )
+                        }
+                    }
+                }
+
                 // D-242: write the rebuilt episodes list back to .data.json.
                 // This is the (re)install-recognition mechanism — after a reinstall,
                 // the SQLite DB is empty, but the .data.json files on disk survive
@@ -789,6 +854,15 @@ class DownloadScanner(
     private fun deriveEpisodeNumber(fileName: String): Float? {
         val regex = Regex(" - E(\\d+(?:\\.\\d+)?)\\.")
         val match = regex.find(fileName) ?: return null
+        return match.groupValues[1].toFloatOrNull()
+    }
+
+    // ── ROUND 209 (Part F): the chapter file shapes ──
+    private val CHAPTER_NAME_REGEX = Regex(" - C(\d+(?:\.\d+)?)(?:\.|$)")
+
+    /** Extracts the chapter number from `<title> - C00012.cbz` / folder names. */
+    private fun deriveChapterNumber(fileName: String): Float? {
+        val match = CHAPTER_NAME_REGEX.find(fileName) ?: return null
         return match.groupValues[1].toFloatOrNull()
     }
 

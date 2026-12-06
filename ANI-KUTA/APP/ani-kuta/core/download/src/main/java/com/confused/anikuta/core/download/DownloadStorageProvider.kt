@@ -124,6 +124,17 @@ class DownloadStorageProvider(
         }
 
     /**
+     * ROUND 209 (Part F): the manga content folder — the `images/` twin of
+     * [getContentFolder] (which stays video-only by its historical hardcode).
+     * Same collision doctrine via [ensureContentDir].
+     */
+    suspend fun getMangaContentFolder(mainId: String, title: String): DocumentFile? =
+        withContext(Dispatchers.IO) {
+            val formatDir = getFormatFolder("images") ?: return@withContext null
+            ensureContentDir(formatDir, mainId, title)
+        }
+
+    /**
      * Publishes the temp video file (and any temp subtitle files) to the user's SAF
      * folder. Returns a [PublishResult] containing the video `content://` URI AND the
      * subtitle `content://` URIs (in track order), or throws on failure.
