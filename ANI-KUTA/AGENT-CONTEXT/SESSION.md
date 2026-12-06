@@ -13,6 +13,14 @@ You are the AI agent for **ANI-KUTA** — an Android multi-content streaming/dow
 ---
 
 ## 📍 Current State (refreshed Round 167, 2026-11-21 — the orientation round: the PM-6 investigation, the DB-v7 BLOCKER found, the plans + the docs refresh; doc 147, D-934..D-936)
+> **📖 ROUNDS 209-210 REFRESH (2026-12-06) — THE MANGA MODE SHIPPED; read these first:**
+> - **All 8 manga parts are BUILT and CI-GREEN.** Debug **v1.1.136 / 10236 is LIVE** on TEMP (stable, arm64).
+> - **The two documents to read before touching manga:** `AGENT-CONTEXT/MANGA-MASTER-PLAN.md` (the per-part status table + the deferred list) and `AGENT-CONTEXT/HANDOFF-ROUND-210-MANGA.md` (the file map, the Mihon extension contract, the gotchas, the test flow).
+> - **DB schema is now v9** (`8.sqm` = data_cache_chapter / read_progress / read_session / manga_download_queue + the `mihon` seed). The professional v1.1.8 (schema 4) upgrade path is unchanged and device-verified (the ROUND 205 `oldVersion > 4` gate).
+> - **Manga is gated by `AppPreferences.mangaEnabled`** (wizard toggle, Settings → Manga, or the ANI-KUTA Manga launcher form). Off = the video-only app, exactly as before.
+> - **Deferred (own rounds):** MAL manga, Kitsu/MangaUpdates/Shikimori tracker modules, a manual manga link sheet, chapter pause/resume, manga in Library/Profile.
+> - The user is device-testing v1.1.136 next — expect manga refinement feedback.
+
 > **⚠ ROUND 205 REFRESH (2026-12-06) — this section's older bullets below are HISTORICAL; trust these facts first:**
 > - **The professional v1.1.8→v1.1.9 upgrade WORKS** (user device-verified 2026-12-06: clean open, data intact). Evidence: `AGENT-CONTEXT/ANALYSIS-ROUND-204-UPGRADE.md` + the round-203 handoff (superseded banner on top).
 > - **DB schema = 8** (.sqm 1–7). The probe-vs-chain collision law: a probe must never pre-add a column a pending .sqm will add (the gate: `oldVersion > 4`).
