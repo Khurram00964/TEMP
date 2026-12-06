@@ -73,10 +73,10 @@ import com.confused.anikuta.core.designsystem.theme.AccentPreset
 import com.confused.anikuta.core.designsystem.theme.AnikutaTheme
 import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import com.confused.anikuta.core.navigation.NavKey
-import com.confused.anikuta.feature.animebrowse
+import com.confused.anikuta.feature.animebrowse.AnimeBrowseKey
 import com.confused.anikuta.feature.mangabrowse.MangaBrowseKey
 import com.confused.anikuta.feature.mangadetails.MangaDetailsKey
-import com.confused.anikuta.feature.mangaread.MangaReaderKey.AnimeBrowseKey
+import com.confused.anikuta.feature.mangaread.MangaReaderKey
 import com.confused.anikuta.feature.animebrowse.HomeCatalogKey
 import com.confused.anikuta.feature.animebrowse.HomeCatalogScreen
 import com.confused.anikuta.feature.animebrowse.HomeGenreKey
