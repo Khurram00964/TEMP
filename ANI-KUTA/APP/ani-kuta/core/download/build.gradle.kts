@@ -15,6 +15,7 @@ dependencies {
     implementation(project(":core:content"))
     implementation(project(":core:video-resolver"))
     implementation(project(":core:activity-tracker"))  // D-192: activity tracking
+    implementation(project(":core:provider-api"))  // ROUND 209 (Part F): SourcePage for the chapter downloader
     // ROUND 106 (D-711): CsDownloadRequestBuilder moved here from :app — the
     // CS player stack enqueues through it directly (no cycle: cs-player
     // depends only on :core:common).

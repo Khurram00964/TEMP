@@ -118,7 +118,7 @@ class ChapterDownloader(
         val failed = java.util.concurrent.atomic.AtomicBoolean(false)
 
         coroutineScope {
-            job.pages.mapIndexed { index, page ->
+            job.pages.mapIndexed { index: Int, page: SourcePage ->
                 async {
                     permits.withPermit {
                         if (failed.get()) return@withPermit

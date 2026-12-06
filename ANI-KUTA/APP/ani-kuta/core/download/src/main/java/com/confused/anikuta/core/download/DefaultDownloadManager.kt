@@ -381,7 +381,7 @@ class DefaultDownloadManager(
                 chapter_url = job.chapterUrl,
                 scanlator = null,
                 source_id = job.sourceId,
-                page_list_json = job.pages.joinToString(prefix = "[", postfix = "]") { page ->
+                page_list_json = job.pages.joinToString(prefix = "[", postfix = "]") { page: com.confused.anikuta.core.providerapi.SourcePage ->
                     val raw = page.imageUrl ?: page.url
                     "\"" + raw.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
                 },
