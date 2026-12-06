@@ -204,7 +204,13 @@ private fun SourceShelf(
 ) {
     var items by remember(source.key) { mutableStateOf<List<SourceContent>?>(null) }
     var failed by remember(source.key) { mutableStateOf(false) }
-    LaunchedEffect(source.key) {
+    // ROUND 212: the retry counter lets the failed shelf reload in place
+    // (the previous copy pointed at a Search pull-refresh that never
+    // existed on this screen).
+    var retryCount by remember(source.key) { mutableStateOf(0) }
+    LaunchedEffect(source.key, retryCount) {
+        items = null
+        failed = false
         provider.fetchContentList(source, 1)
             .catch { failed = true }
             .collect { items = it }
@@ -236,13 +242,26 @@ private fun SourceShelf(
         }
         val shelfItems = items
         when {
-            failed -> Text(
-                text = "Couldn't load this source. Pull to retry from Search.",
-                fontFamily = RobotoFamily,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            failed -> Row(
                 modifier = Modifier.padding(start = 20.dp, top = 6.dp),
-            )
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Couldn't load this source.",
+                    fontFamily = RobotoFamily,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Retry",
+                    fontFamily = RobotoFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable { retryCount++ },
+                )
+            }
             shelfItems == null -> Box(
                 modifier = Modifier.fillMaxWidth().padding(24.dp),
                 contentAlignment = Alignment.Center,

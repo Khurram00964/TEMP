@@ -130,6 +130,11 @@ class SearchViewModel(
          */
         private const val CS_POST_LOAD_WAIT_MS = 3_000L
 
+        /** ROUND 212: the manga facade fetch bound — a hung Mihon source
+         *  must land on Error/Empty, never spin forever (the v1.1.137
+         *  report: after picking a source the spinner never ended). */
+        private const val MANGA_FETCH_TIMEOUT_MS = 30_000L
+
         /** Task 47: the persisted top-tab values (KEY_SEARCH_SOURCE). */
         private const val KEY_SEARCH_SOURCE = "search_selected_source"
         private const val SOURCE_ANILIST = "anilist"
@@ -205,6 +210,13 @@ class SearchViewModel(
         _contentMode.value = normalized
         preferenceStore.putString(KEY_SEARCH_CONTENT_MODE, normalized)
         preferenceStore.putString(KEY_CONTENT_MODE, normalized)
+        // ROUND 212: a mode flip is a NEW dataset — reset the defaults
+        // guards so loadDefaults() actually reloads (otherwise the early
+        // returns kept the stale anime defaults on screen in manga mode,
+        // the v1.1.137 report: "results were the anime itself").
+        showingDefaults = false
+        defaultsJob?.cancel()
+        defaultsJob = null
         if (_query.value.isNotBlank()) {
             search(_query.value)
         } else {
@@ -265,7 +277,9 @@ class SearchViewModel(
      *  otherwise the first installed one (null when none). */
     private suspend fun effectiveMangaSource(): com.confused.anikuta.core.providerapi.Source? {
         val provider = mangaProvider ?: return null
-        val sources = provider.observeInstalledSources().let { flow -> flow.firstOrNullOnce() }
+        // ROUND 212: bounded — the registry flow emits promptly, but a
+        // stalled manager must not hang the search forever.
+        val sources = provider.observeInstalledSources().let { flow -> flow.firstOrNullTimed() }
         if (sources.isNullOrEmpty()) return null
         return sources.firstOrNull { it.sourceId == _selectedMangaSourceId.value }
             ?: sources.first()
@@ -1083,8 +1097,10 @@ class SearchViewModel(
             if (isCurrent(gen)) _uiState.value = SearchUiState.ExtensionNotAvailable
             return
         }
+        // ROUND 212: bounded fetch (30s) — a hung source lands on
+        // Empty/NotAvailable below instead of spinning forever.
         val contents = provider.fetchContentList(source, page, query)
-            .let { flow -> flow.firstOrNullOnce() }
+            .let { flow -> flow.firstOrNullTimed() }
             .orEmpty()
         if (!isCurrent(gen)) return
         pagingMode = PagingMode.MANGA_SEARCH
@@ -2579,11 +2595,12 @@ class SearchViewModel(
                             clearLoadingMore()
                             return@launch
                         }
+                        // ROUND 212: bounded paging fetch (same 30s bound).
                         val contents = provider.fetchContentList(
                             source,
                             nextPage,
                             query.takeIf { it.isNotBlank() },
-                        ).let { flow -> flow.firstOrNullOnce() }.orEmpty()
+                        ).let { flow -> flow.firstOrNullTimed() }.orEmpty()
                         appendExtension(
                             contents.map { content ->
                                 ExtensionAnime(
@@ -2665,6 +2682,11 @@ class SearchViewModel(
     // the no-source path, so the helper returns null instead).
     private suspend fun <T> kotlinx.coroutines.flow.Flow<T>.firstOrNullOnce(): T? =
         firstOrNullFlowImpl(this)
+
+    // ROUND 212: the bounded twin for the manga paths (defaults/search/paging
+    // all route through the same 30s bound — see MANGA_FETCH_TIMEOUT_MS).
+    private suspend fun <T> kotlinx.coroutines.flow.Flow<T>.firstOrNullTimed(): T? =
+        firstOrNullTimedImpl(this, MANGA_FETCH_TIMEOUT_MS)
 
     private fun appendExtension(
         more: List<ExtensionAnime>,
@@ -3206,4 +3228,14 @@ private suspend fun <T> firstOrNullFlowImpl(flow: kotlinx.coroutines.flow.Flow<T
     }
     return result
 }
+
+/**
+ * ROUND 212: the bounded one-shot collector for the manga facade flows —
+ * a source that never emits (hung network, dead extension) lands on null
+ * after [timeoutMs] instead of spinning the grid forever.
+ */
+private suspend fun <T> firstOrNullTimedImpl(
+    flow: kotlinx.coroutines.flow.Flow<T>,
+    timeoutMs: Long,
+): T? = kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { firstOrNullFlowImpl(flow) }
 

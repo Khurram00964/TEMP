@@ -170,6 +170,7 @@ fun SearchTopBar(
                         onSubmit = onSubmit,
                         compact = true,
                         modifier = Modifier.weight(1f),
+                        placeholder = if (contentMode == "manga") "Search manga..." else "Search anime...",
                     )
                 } else {
                     if (sourceWidth > 0.dp) {
@@ -227,6 +228,7 @@ fun SearchTopBar(
                         onSubmit = onSubmit,
                         compact = false,
                         modifier = Modifier.fillMaxWidth(),
+                        placeholder = if (contentMode == "manga") "Search manga..." else "Search anime...",
                     )
                 }
             }
@@ -473,6 +475,9 @@ private fun SearchBar(
     onSubmit: () -> Unit,
     compact: Boolean = false,
     modifier: Modifier = Modifier,
+    // ROUND 212: the mode-aware hint ("Search manga..." in manga mode —
+    // the v1.1.137 report: the bar said "Search anime" while browsing manga).
+    placeholder: String = "Search anime...",
 ) {
     val height = if (compact) 44.dp else 52.dp
     val keyboard = LocalSoftwareKeyboardController.current
@@ -537,7 +542,7 @@ private fun SearchBar(
                 decorationBox = { innerTextField ->
                     if (value.isEmpty()) {
                         Text(
-                            text = "Search anime...",
+                            text = placeholder,
                             fontFamily = RobotoFamily,
                             fontSize = if (compact) 14.sp else 16.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

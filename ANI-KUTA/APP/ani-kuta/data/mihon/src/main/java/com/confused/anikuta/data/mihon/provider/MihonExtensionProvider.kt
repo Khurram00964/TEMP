@@ -58,6 +58,14 @@ class MihonExtensionProvider(
 
     override fun observeInstalledSources(): Flow<List<Source>> =
         manager.sources.map { registry ->
+            // ROUND 212: carry the parent extension's icon (the source
+            // picker's cover images — the v1.1.137 report: rows were bare
+            // text). Joined from the manager's installed list by source id.
+            val iconBySourceId = manager.installedExtensions.value
+                .filter { it.isEnabled }
+                .flatMap { ext -> ext.sources.map { it.id to ext.icon } }
+                .filter { it.second != null }
+                .toMap()
             registry.values.map { source ->
                 Source(
                     ecosystemId = ecosystemId,
@@ -65,7 +73,7 @@ class MihonExtensionProvider(
                     name = source.name,
                     lang = source.lang,
                     isNsfw = false,
-                )
+                ).apply { icon = iconBySourceId[source.id] }
             }.sortedBy { it.name.lowercase() }
         }
 
@@ -73,7 +81,24 @@ class MihonExtensionProvider(
         val catalogue = manager.getSource(source.sourceId.toLongOrNull() ?: return@flow)
             as? CatalogueSource ?: return@flow
         val result = if (query.isNullOrBlank()) {
-            catalogue.getPopularManga(page)
+            // ROUND 212: popular first; a source whose popular feed is
+            // unsupported/empty falls back to its latest feed (the
+            // v1.1.137 shelves showed "couldn't load" for every source —
+            // many Mihon sources throw on getPopularManga).
+            val popular = runCatching { catalogue.getPopularManga(page) }
+                .onFailure { e ->
+                    Logger.w(TAG, e) { "Popular feed failed for ${source.name} — trying latest (${e.message})" }
+                }
+                .getOrNull()
+            if (popular != null && popular.mangas.isNotEmpty()) {
+                popular
+            } else {
+                runCatching { catalogue.getLatestUpdates(page) }
+                    .onFailure { e ->
+                        Logger.w(TAG, e) { "Latest feed also failed for ${source.name} (${e.message})" }
+                    }
+                    .getOrElse { popular ?: eu.kanade.tachiyomi.source.model.MangasPage(emptyList(), false) }
+            }
         } else {
             catalogue.getSearchManga(page, query, FilterList())
         }

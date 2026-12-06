@@ -15,6 +15,13 @@ data class Source(
     val name: String,
     val lang: String = "en",
     val isNsfw: Boolean = false,
+    /**
+     * ROUND 212: the parent extension's icon (the picker row image). Null
+     * when the extension carries none — rows fall back to the letter tile.
+     * Kept in the data class body (not a constructor param) so equality /
+     * copy stay identity-only and existing constructions are untouched.
+     */
+    var icon: android.graphics.drawable.Drawable? = null,
 ) {
     /**
      * The content key for this source: "<ecosystemId>:<sourceId>".
