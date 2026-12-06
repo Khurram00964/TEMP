@@ -17,6 +17,8 @@ dependencies {
     implementation(project(":core:database"))
     implementation(project(":core:content"))
     implementation(project(":core:watch-progress"))  // ROUND 209 (Part D): MangaKeys
+    implementation(project(":core:download"))  // ROUND 209 (Part F): the chapter downloader
+    implementation(libs.okhttp)  // ROUND 209 (Part F): the per-page requests
     implementation(project(":data:mihon"))
 
     implementation(platform(libs.koin.bom))

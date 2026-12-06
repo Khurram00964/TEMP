@@ -6,5 +6,5 @@ import org.koin.dsl.module
 
 /** The manga details Koin module (ROUND 209, Part D). */
 val mangaDetailsModule = module {
-    viewModel { MangaDetailsViewModel(get(), get()) }
+    viewModel { MangaDetailsViewModel(get(), get(), get()) }
 }

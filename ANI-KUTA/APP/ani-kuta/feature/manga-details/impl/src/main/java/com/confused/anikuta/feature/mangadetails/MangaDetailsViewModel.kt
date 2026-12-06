@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.confused.anikuta.core.common.Logger
 import com.confused.anikuta.core.database.AnikutaDatabase
+import com.confused.anikuta.core.download.ChapterDownloader
+import com.confused.anikuta.core.download.DownloadManager
 import com.confused.anikuta.core.providerapi.ImageExtensionProvider
 import com.confused.anikuta.core.providerapi.Source
 import com.confused.anikuta.core.providerapi.SourceChapter
@@ -31,6 +33,7 @@ import kotlinx.coroutines.withContext
 class MangaDetailsViewModel(
     private val provider: ImageExtensionProvider,
     private val database: AnikutaDatabase,
+    private val downloadManager: DownloadManager,
 ) : ViewModel() {
 
     companion object {
@@ -60,6 +63,12 @@ class MangaDetailsViewModel(
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var loadedKey: MangaDetailsKey? = null
+    private var loadedMainId: String? = null
+    private var loadedSource: Source? = null
+
+    /** chapterUrl -> "downloading" | "downloaded" (the row control's state). */
+    private val _chapterDownloads = MutableStateFlow<Map<String, String>>(emptyMap())
+    val chapterDownloads: StateFlow<Map<String, String>> = _chapterDownloads.asStateFlow()
 
     fun load(key: MangaDetailsKey) {
         if (loadedKey == key && _state.value is UiState.Loaded) return
@@ -83,9 +92,10 @@ class MangaDetailsViewModel(
                 val details = provider.fetchContentDetails(content).first()
                 val chapters = provider.fetchChapterList(content).first()
                 val mainId = key.mainId ?: resolveMainId(source, key.mangaUrl)
-                if (mainId != null) {
-                    cacheChapters(mainId, chapters)
-                }
+                loadedMainId = mainId
+                cacheChapters(mainId, chapters)
+                refreshChapterDownloads(mainId, chapters)
+                loadedSource = source
                 val uiChapters = withContext(Dispatchers.IO) {
                     chapters.map { chapter ->
                         val read = if (mainId != null) {
@@ -126,6 +136,70 @@ class MangaDetailsViewModel(
      */
     private fun resolveMainId(source: Source, mangaUrl: String): String =
         "mihon:${source.sourceId}:$mangaUrl"
+
+    /** Refreshes the per-chapter download map (downloaded chapters only). */
+    private fun refreshChapterDownloads(mainId: String, chapters: List<SourceChapter>) {
+        val map = chapters.associate { chapter ->
+            val key = MangaKeys.build(mainId, chapter.number.toFloat())
+            val url = chapter.url ?: chapter.externalId
+            url to if (downloadManager.isChapterDownloaded(mainId, key)) "downloaded" else "idle"
+        }
+        _chapterDownloads.value = map
+    }
+
+    /**
+     * ROUND 209 (Part F): enqueues ONE chapter download. The pages are
+     * resolved HERE (through the facade) so the job carries the page list +
+     * plain per-page requests (the facade's fetchPageList already resolved
+     * each page's imageUrl — the source's imageUrl pair ran when it was
+     * null). The engine (ChapterDownloader) streams them into the CBZ/
+     * folder under `images/<Title>/chapters/`.
+     */
+    fun downloadChapter(chapter: SourceChapter) {
+        val mainId = loadedMainId ?: return
+        val source = loadedSource ?: return
+        val details = (_state.value as? UiState.Loaded)?.details ?: return
+        val chapterKey = MangaKeys.build(mainId, chapter.number.toFloat())
+        if (downloadManager.isChapterDownloaded(mainId, chapterKey)) return
+        val url = chapter.url ?: chapter.externalId
+        _chapterDownloads.value = _chapterDownloads.value + (url to "downloading")
+        viewModelScope.launch {
+            try {
+                val pages = provider.fetchPageList(chapter).first()
+                if (pages.isEmpty()) {
+                    _chapterDownloads.value = _chapterDownloads.value + (url to "error")
+                    return@launch
+                }
+                val job = ChapterDownloader.ChapterJob(
+                    taskId = 0L,
+                    mainId = mainId,
+                    title = details.title,
+                    chapterKey = chapterKey,
+                    chapterNumber = chapter.number.toFloat(),
+                    chapterName = chapter.name,
+                    chapterUrl = url,
+                    pages = pages,
+                    pageRequests = pages.associate { page ->
+                        page.index to okhttp3.Request.Builder()
+                            .url(page.imageUrl ?: page.url)
+                            .build()
+                    },
+                    saveAsCbz = true,
+                    coverUrl = details.thumbnailUrl,
+                    description = details.description,
+                    sourceId = source.sourceId.toLongOrNull() ?: 0L,
+                    contentId = mainId,
+                )
+                downloadManager.enqueueChapterDownload(job)
+                _chapterDownloads.value = _chapterDownloads.value + (url to "downloaded")
+                Logger.i(TAG) { "Chapter download finished: ${chapter.name}" }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Logger.e(TAG, e) { "Chapter download failed: ${e.message}" }
+                _chapterDownloads.value = _chapterDownloads.value + (url to "error")
+            }
+        }
+    }
 
     private suspend fun cacheChapters(mainId: String, chapters: List<SourceChapter>) {
         withContext(Dispatchers.IO) {

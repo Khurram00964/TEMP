@@ -28,6 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -87,6 +89,7 @@ fun MangaDetailsScreen(
 ) {
     BackHandler(enabled = true) { onBack() }
     val state by viewModel.state.collectAsState()
+    val chapterDownloads by viewModel.chapterDownloads.collectAsState()
     LaunchedEffect(detailsKey) { viewModel.load(detailsKey) }
 
     val listState = rememberLazyListState()
@@ -207,6 +210,10 @@ fun MangaDetailsScreen(
                     ) { chapterUi ->
                         ChapterRow(
                             chapter = chapterUi,
+                            downloadState = chapterDownloads[
+                                chapterUi.chapter.url ?: chapterUi.chapter.externalId
+                            ],
+                            onDownload = { viewModel.downloadChapter(chapterUi.chapter) },
                             onClick = {
                                 onOpenReader(
                                     MangaReaderKey(
@@ -499,6 +506,8 @@ private fun ContinueReadingCard(
 @Composable
 private fun ChapterRow(
     chapter: MangaDetailsViewModel.ChapterUi,
+    downloadState: String?,
+    onDownload: () -> Unit,
     onClick: () -> Unit,
 ) {
     val number = chapter.chapter.number
@@ -529,12 +538,59 @@ private fun ChapterRow(
         } else {
             0f
         },
-        downloadControl = {},
-        showDownloadControl = false,
+        downloadControl = {
+            ChapterDownloadButton(state = downloadState, onDownload = onDownload)
+        },
+        showDownloadControl = true,
         downloadProgress = null,
         isWatched = chapter.isRead,
         dimWatched = true,
         onClick = onClick,
         modifier = Modifier.padding(horizontal = 16.dp),
     )
+}
+
+/**
+ * ROUND 209 (Part F): the chapter download control — idle (arrow) /
+ * downloading (spinner) / downloaded (check). Deliberately minimal: the
+ * chapter path has no pause/resume UI yet (the engine supports it; the
+ * controls land with the downloads-page parity round).
+ */
+@Composable
+private fun ChapterDownloadButton(
+    state: String?,
+    onDownload: () -> Unit,
+) {
+    Box(
+        modifier = Modifier.size(36.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        when (state) {
+            "downloading" -> CircularProgressIndicator(
+                color = MaterialTheme.colorScheme.primary,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(18.dp),
+            )
+            "downloaded" -> Icon(
+                imageVector = Icons.Filled.CheckCircle,
+                contentDescription = "Chapter downloaded",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+            else -> Surface(
+                color = Color.Transparent,
+                shape = CircleShape,
+                modifier = Modifier.size(36.dp).clickable(onClick = onDownload),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.Download,
+                        contentDescription = "Download chapter",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
 }
