@@ -21,6 +21,12 @@ You are the AI agent for **ANI-KUTA** — an Android multi-content streaming/dow
 > - **Deferred (own rounds):** MAL manga, Kitsu/MangaUpdates/Shikimori tracker modules, a manual manga link sheet, chapter pause/resume, manga in Library/Profile.
 > - The user is device-testing v1.1.136 next — expect manga refinement feedback.
 
+> **⚡ ROUND 211 REFRESH (2026-12-06) — THE v1.1.136 DEVICE-REPORT REPAIRS; read before manga work:**
+> - **Debug v1.1.137 / 10237 is LIVE on TEMP** (stable, arm64). The user's v1.1.136 test found five gaps; all fixed + CI-gated (build runs 47620524746 + 47621131011 green).
+> - **The five fixes:** (1) the Mihon Available fetch triggers now fire on Extensions entry + repo-count change, and per-repo fetch errors render in the section; (2) `MihonDetailScreen` + `MihonDetailKey` — the Mihon rows' detail taps were dead; (3) the search sheets are mode-gated (manga: Mihon sources only + AniList·Manga data source; the picked manga source persists); (4) the shell gained a **dedicated Manga destination** (5 items; Library = video glyph PlayCircle), the mode pill stays **in-tab**, and **Separate hides the pill**; (5) the **manga library is real** — `LibraryEntry.contentType` + the VM's mode slice, the `ContentResolver.resolveOrCreateForManga` mint adopted by details+reader, the bookmark toggle, manga library taps → `MangaDetailsKey`.
+> - **Full detail:** `HANDOFF-ROUND-210-MANGA.md` §8 + the ROUND 211 block in `MANGA-MASTER-PLAN.md`.
+> - DB schema still **v9**; the v1.1.8 professional upgrade path unchanged. Official latest remains **v1.1.9** (a professional manga release needs the user's explicit order + PAT).
+
 > **⚠ ROUND 205 REFRESH (2026-12-06) — this section's older bullets below are HISTORICAL; trust these facts first:**
 > - **The professional v1.1.8→v1.1.9 upgrade WORKS** (user device-verified 2026-12-06: clean open, data intact). Evidence: `AGENT-CONTEXT/ANALYSIS-ROUND-204-UPGRADE.md` + the round-203 handoff (superseded banner on top).
 > - **DB schema = 8** (.sqm 1–7). The probe-vs-chain collision law: a probe must never pre-add a column a pending .sqm will add (the gate: `oldVersion > 4`).

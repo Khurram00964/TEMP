@@ -7,7 +7,9 @@
 
 ## 1. Current state (one screen)
 
-- **Debug line:** `v1.1.136 / 10236` — **LIVE** on `Khurram00964/TEMP` (stable, arm64 debug APK + sums).
+- **Debug line:** `v1.1.137 / 10237` — **LIVE** on `Khurram00964/TEMP` (stable, arm64 debug APK + sums).
+  (v1.1.136 was the round-209/210 demo build; round 211 repaired the device
+  findings — see §8.)
 - **DB schema: v9** (`.sqm` 1-8; `8.sqm` is the manga tables). The professional-line
   upgrade path (v1.1.8 = schema 4 → this head) is **unchanged and device-verified** —
   the ROUND 205 gate (`oldVersion > 4` on the two season columns) still holds; `8.sqm`
@@ -171,7 +173,7 @@ Helper scripts in `C:/Users/khurr/AppData/Local/Temp/anikuta-watch/`:
 `watch_ci.py <FULL sha> <minutes>`, `run_errors.py <run_id>` (prints the `e: file:` errors),
 `scan_kotlin_comments.py <files…>`, `bracecheck.py <file>`.
 
-**The expected device test (v1.1.136):**
+**The expected device test (v1.1.137):**
 1. Extensions → **Mihon** tab → add `https://raw.githubusercontent.com/keiyoushi/extensions/repo`
    → install a source → Trust.
 2. Search → switch **Anime | Manga** to Manga → the sources appear → results.
@@ -184,3 +186,73 @@ Helper scripts in `C:/Users/khurr/AppData/Local/Temp/anikuta-watch/`:
 **Likely refinement asks (be ready):** the manga home's shelf contents/ordering, the
 search results' manga card styling, the reader's gestures/zoom, the chapter row's
 information density, the Extensions Mihon tab's row details, and manga in Library/Profile.
+
+## 8. Round 211 (2026-12-06) — the v1.1.136 device-report repairs
+
+The user device-tested v1.1.136 and reported five gaps. Each maps to a root
+cause found in code (not guessed) and a fix, gated per part
+(build runs `47620524746` + `47621131011` green; the round close-out covers
+the rest; debug `v1.1.137/10237`).
+
+1. **Mihon Available empty after adding a repo.** Root: `ExtensionsSettingsScreen`
+   auto-checked aniyomi + CloudStream on entry and on repo-count change, but
+   the Mihon manager was never triggered — `findAvailableExtensions` simply
+   never ran. Fix: `mihonManager.checkForUpdates(force = true)` in both
+   effects. Bonus: `MihonExtensionManager.repoFetchErrors` (per-repo
+   baseUrl → reason) renders in the Available section — a failed index read
+   now says so instead of showing a bare empty list.
+2. **The manga extension details page did not open.** Root: the Mihon rows
+   declared `onSurfaceClick` but no call site ever passed a handler. Fix:
+   `onOpenDetail` param on `MihonExtensionsSection` → all four rows;
+   `ExtensionsSettingsScreen.onOpenMihonDetail`; new `MihonDetailKey` +
+   `MihonDetailScreen` (resolves trusted/untrusted/errored/available;
+   enable toggle, trust, retry+reason, install, per-source toggles/metadata,
+   uninstall/untrust/App Info); `MihonDetailKey::class` registered in the
+   update-sheet allowed set + the MainActivity dispatch.
+3. **Search sheets ungated by mode.** Root: both sheets rendered video
+   ecosystems regardless of `contentMode`. Fix: `ExtensionSourcePickerSheet`
+   gained a `mangaSources` list (non-empty = Mihon-only rendering with
+   `MangaSourceRow`); `DataSourcePickerSheet` gained `mangaMode` (AniList
+   "Manga" row only). `SearchViewModel` gained the persisted
+   `selectedMangaSourceId` (key `search_selected_manga_source_id`) +
+   `mangaSources`/`selectedMangaSourceName` flows + `effectiveMangaSource()`
+   (pick healed to first-installed) driving `loadMangaDefaults`/`searchManga`/
+   `MANGA_SEARCH` paging. `SearchScreen` passes the manga lists only in
+   manga mode; the toggle labels read the manga source name / "AniList · Manga".
+4. **Mode switch jumped tabs; no Manga destination; Separate did nothing.**
+   Root: the pill's `onSelect` cleared the stack to Home (`currentTab="browse"`
+   + `MangaBrowseKey`). Fix: `NavIcons.Manga` (MenuBook) + `NavIcons.VideoLibrary`
+   (PlayCircle); `effectiveNavItems` (5 items when manga enabled: Home /
+   Library[video glyph] / **Manga** / Search / More); the `"manga"` route in
+   `onSelect`; the pill now stays **in-tab** (manga → Manga destination;
+   library/search/more replace in place); `mangaPresentationFlow` read in
+   AppRoot — **Separate hides the pill** (the launcher form owns the mode).
+   Manga home heading "Browse"; its empty state names both setup steps.
+   Settings → Manga copy describes the real Separate behaviour.
+5. **Manga never reached the Library (no identity + no rows).** Root: the
+   manga kept a synthetic `mihon:<sourceId>:<url>` mainId that no
+   `main_entry`/library row ever matched, and the Library had no
+   content-type axis. Fix: `LibraryEntry.contentType` (default "anime") +
+   `isManga`; `LibraryViewModel` stamps it from `ContentRecord.contentType`
+   on both build paths and `filterAndSort` slices by the shell mode
+   (`_contentMode` seeded from `AppPreferences.contentMode`, collected live
+   via `contentModeFlow()` — the mode pill re-slices in place; the guard in
+   `runFiltersOffMain` captures the mode so a mid-derivation flip is not
+   lost). `ContentResolver.resolveOrCreateForManga(extensionId, mangaUrl,
+   title, thumbnailUrl)` mints/adopts a real row
+   (`content_type='manga'`, `content_format='images'`, system "mihon");
+   `MangaDetailsViewModel` + `MangaReaderViewModel` adopted it (the legacy
+   key survives as the fallback); the details banner gained the bookmark
+   toggle (`toggleLibrary` → `addToDefaultCategory`/`removeFromLibrary`);
+   MainActivity's library dispatch routes `entry.isManga` to
+   `MangaDetailsKey` (with the library mainId). DI: details 7→8 args,
+   reader 2→3 args; `:feature:manga-read:impl` gained `:core:content`.
+
+**Expected v1.1.137 device test:** repo add → Available populates; a Mihon
+row tap opens its detail page; Search manga mode → pick-a-source shows only
+Mihon sources, pick-a-data-source shows only AniList · Manga; the bottom
+bar shows Home / Library / Manga / Search / More; the pill in Library stays
+in Library (manga slice); Separate hides the pill; bookmark a manga from
+its details → it appears in the Library's manga slice; reading keeps
+resuming across the details → reader → library loop.
+

@@ -16,6 +16,24 @@
 > **⚠ DEFERRED (explicitly, with the reason):** the **MAL manga boundary**, the **Kitsu / MangaUpdates / Shikimori tracker modules**, and a **manual manga link sheet** (search-and-pick, for titles the auto-link does not match). Each needs its own round: MAL needs the manga endpoint + `num_chapters_read` model work; Kitsu/MangaUpdates/Shikimori are each a standalone tracker module with its own auth; the manual sheet is new UI. The architecture already carries all of them — `TrackingReadSyncBridge` relays to every registered `Tracker`, and `content_identity` takes any `source_kind` — so they land additively without touching Part G.
 
 
+> ## ✅ ROUND 211 (2026-12-06): THE v1.1.136 DEVICE-REPORT REPAIRS (debug v1.1.137/10237)
+>
+> The user's device test of v1.1.136 found five gaps the demo build had. All five
+> are fixed, each gated on its own green CI run (build runs 47620524746 + 47621131011
+> green; the round close-out run covers the rest):
+>
+> | # | Finding | Fix |
+> |---|---|---|
+> | **1** | Mihon **Available** list empty after adding a repo | The Extensions page now triggers `mihonManager.checkForUpdates` on entry + on repo-count change (the aniyomi/CS twins existed; the Mihon one was missing). Per-repo fetch failures surface as `MihonExtensionManager.repoFetchErrors` and render in the Available section — never a silent empty list. |
+> | **2** | The manga extension **details page does not open** | The Mihon rows' `onSurfaceClick` was declared but never passed a handler. New `MihonDetailKey` + `MihonDetailScreen` (resolves across trusted/untrusted/errored/available; enable toggle, trust, retry, install, sources, uninstall/untrust/App Info) wired into all four rows + the MainActivity dispatch. |
+> | **3** | Search sheets ungated by mode | In manga mode the source picker shows **Mihon sources only** (video ecosystems hidden) and the data-source picker shows **AniList (Manga) only**. The picked manga source persists (`search_selected_manga_source_id`) and drives defaults/search/paging; the toggle labels read the manga source / "AniList · Manga". |
+> | **4** | Mode switch jumps Library → Home; no dedicated Manga tab; Separate did nothing | **5th bottom-nav destination "Manga"** (MenuBook) beside a relabelled **Library (PlayCircle = video library)**; mode-aware nav items; the pill switch stays **in-tab** (Library stays Library); **Separate hides the pill** (the launcher form owns the mode). Manga home heading reads "Browse"; its empty state names both setup steps. |
+> | **5** | Manga never reached the Library (no identity) | `LibraryEntry.contentType`; `LibraryViewModel` filters by the shell mode (live `contentModeFlow` collector; the manga library is the SAME screen, the manga slice — zero repo needed). `ContentResolver.resolveOrCreateForManga` mints a real `main_entry` (`manga`/`images`); details + reader adopt it (the legacy `mihon:` key survives only as the fallback); the details banner gains the bookmark toggle; library taps route manga rows to `MangaDetailsKey`. |
+>
+> **Still deferred (unchanged):** MAL manga, Kitsu/MangaUpdates/Shikimori, the manual
+> link sheet, chapter pause/resume parity, profile read-time merge — see §5 of the
+> round-210 handoff.
+
 > **User's order:** clone Mihon's manga functionality (same extensions, same base) into
 > ANI-KUTA, reskinned in our format, with our own additions on top. Wizard opt-in +
 > Settings toggle; two launch forms (anime form / manga form) OR combined in one app;
