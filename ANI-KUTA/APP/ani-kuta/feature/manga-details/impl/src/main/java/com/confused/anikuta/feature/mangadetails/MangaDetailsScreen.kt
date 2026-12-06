@@ -58,7 +58,7 @@ import com.confused.anikuta.core.designsystem.theme.RobotoFamily
 import com.confused.anikuta.core.designsystem.theme.headerScrim
 import com.confused.anikuta.core.designsystem.theme.screenBackground
 import com.confused.anikuta.feature.mangaread.MangaReaderKey
-import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.viewmodel.koinViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

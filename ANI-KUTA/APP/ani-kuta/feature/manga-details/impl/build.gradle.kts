@@ -16,6 +16,7 @@ dependencies {
     implementation(project(":core:provider-api"))
     implementation(project(":core:database"))
     implementation(project(":core:content"))
+    implementation(project(":core:watch-progress"))  // ROUND 209 (Part D): MangaKeys
     implementation(project(":data:mihon"))
 
     implementation(platform(libs.koin.bom))
