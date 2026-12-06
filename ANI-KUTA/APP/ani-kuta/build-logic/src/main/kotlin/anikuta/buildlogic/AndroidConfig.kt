@@ -544,8 +544,8 @@ object AndroidConfig {
     // duplicate; the DB row is repaired if it was missing the file).
     // Also: SubtitleEngine.guessExtension gained .ttml (MPV detects external
     // sub formats by extension).
-    const val versionCode = 10235
-    const val versionName = "1.1.135"
+    const val versionCode = 10236
+    const val versionName = "1.1.136"
     // ROUND 197 (v1.1.133): THE v1.1.132 DEVICE REPORT - THE PANELS, SETTLED.
     // - The glass/blur is retired (the user's call): Modifier.glass is ONE
     //   solid colour - the card surface pulled 6% toward the accent - plus the
