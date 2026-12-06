@@ -3,9 +3,17 @@ package com.confused.anikuta.feature.mangadetails
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.confused.anikuta.core.common.Logger
+import com.confused.anikuta.core.anilist.api.AniListApi
+import com.confused.anikuta.core.content.ContentIdentity
+import com.confused.anikuta.core.content.ContentRepository
 import com.confused.anikuta.core.database.AnikutaDatabase
 import com.confused.anikuta.core.download.ChapterDownloader
 import com.confused.anikuta.core.download.DownloadManager
+import com.confused.anikuta.core.trackeranilist.TrackEntryRepository
+import com.confused.anikuta.core.trackeranilist.TrackingStateRepository
+import com.confused.anikuta.core.trackerapi.TrackEntry
+import com.confused.anikuta.core.trackerapi.TrackStatus
+import com.confused.anikuta.core.trackerapi.TrackerType
 import com.confused.anikuta.core.providerapi.ImageExtensionProvider
 import com.confused.anikuta.core.providerapi.Source
 import com.confused.anikuta.core.providerapi.SourceChapter
@@ -34,6 +42,12 @@ class MangaDetailsViewModel(
     private val provider: ImageExtensionProvider,
     private val database: AnikutaDatabase,
     private val downloadManager: DownloadManager,
+    // ROUND 209 (Part G): the manga tracking boundary — the AniList manga
+    // search (type: MANGA) + the identity/track writes the read bridge relays.
+    private val contentRepository: ContentRepository,
+    private val anilistApi: AniListApi,
+    private val trackingStateRepository: TrackingStateRepository,
+    private val trackEntryRepository: TrackEntryRepository,
 ) : ViewModel() {
 
     companion object {
@@ -65,6 +79,17 @@ class MangaDetailsViewModel(
     private var loadedKey: MangaDetailsKey? = null
     private var loadedMainId: String? = null
     private var loadedSource: Source? = null
+
+    /** ROUND 209 (Part G): the tracker link state for the Information card. */
+    data class TrackerUi(
+        val linkedTitle: String,
+        val anilistId: Int,
+        val isTracked: Boolean,
+        val chapters: Int?,
+    )
+
+    private val _tracker = MutableStateFlow<TrackerUi?>(null)
+    val tracker: StateFlow<TrackerUi?> = _tracker.asStateFlow()
 
     /** chapterUrl -> "downloading" | "downloaded" (the row control's state). */
     private val _chapterDownloads = MutableStateFlow<Map<String, String>>(emptyMap())
@@ -119,6 +144,7 @@ class MangaDetailsViewModel(
                     sourceName = source.name,
                 )
                 Logger.i(TAG) { "Loaded manga '${details.title}' (${uiChapters.size} chapters)" }
+                linkTracker(mainId, details.title, details.thumbnailUrl, details.description)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 Logger.e(TAG, e) { "Manga details load failed: ${e.message}" }
@@ -198,6 +224,105 @@ class MangaDetailsViewModel(
                 Logger.e(TAG, e) { "Chapter download failed: ${e.message}" }
                 _chapterDownloads.value = _chapterDownloads.value + (url to "error")
             }
+        }
+    }
+
+    /**
+     * ROUND 209 (Part G): the manga link — searches AniList's MANGA index by
+     * the title (the app's auto-link doctrine: a single confident best match
+     * links, anything else waits for the user), stores the identity row, and
+     * reflects the tracked flag. The read bridge relays chapter progress for
+     * TRACKED manga only — the toggle below is the opt-in.
+     */
+    private suspend fun linkTracker(
+        mainId: String,
+        title: String,
+        coverUrl: String?,
+        synopsis: String?,
+    ) {
+        try {
+            val identityRef = runCatching {
+                database.contentQueries.getIdentitiesForContent(mainId).executeAsList()
+                    .firstOrNull { it.source_kind == "anilist" }?.source_ref_id?.toIntOrNull()
+            }.getOrNull()
+            var anilistId: Int? = identityRef
+            var matchedTitle = title
+            var matchedChapters: Int? = null
+            if (anilistId == null) {
+                val results = anilistApi.searchManga(title, perPage = 5)
+                val best = results.firstOrNull()
+                if (best != null) {
+                    anilistId = best.id
+                    matchedTitle = best.displayName
+                    matchedChapters = best.chapters
+                    val now = System.currentTimeMillis()
+                    contentRepository.upsertIdentity(
+                        ContentIdentity(
+                            mainId = mainId,
+                            sourceKind = "anilist",
+                            sourceRefId = best.id.toString(),
+                            displayTitle = best.displayName,
+                            coverUrl = coverUrl,
+                            synopsis = synopsis,
+                            score = best.averageScore,
+                            episodes = best.chapters,
+                            status = best.status,
+                            genres = best.genres?.joinToString(", "),
+                            year = best.seasonYear,
+                            displayRank = 3,
+                            createdAt = now,
+                            updatedAt = now,
+                        ),
+                    )
+                    Logger.i(TAG) { "Linked manga '$title' → AniList #${best.id} ('${best.displayName}')" }
+                }
+            }
+            if (anilistId == null) {
+                _tracker.value = null
+                return
+            }
+            val tracked = trackingStateRepository.isTracked(mainId, TrackerType.ANILIST)
+            _tracker.value = TrackerUi(
+                linkedTitle = matchedTitle,
+                anilistId = anilistId,
+                isTracked = tracked,
+                chapters = matchedChapters,
+            )
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Logger.w(TAG, e) { "Tracker link failed (non-fatal): ${e.message}" }
+        }
+    }
+
+    /** The user's tracking opt-in — mirrors the anime details' Track toggle. */
+    fun toggleTracker() {
+        val mainId = loadedMainId ?: return
+        val current = _tracker.value ?: return
+        viewModelScope.launch {
+            val next = !current.isTracked
+            runCatching {
+                trackingStateRepository.setTracked(mainId, next, TrackerType.ANILIST)
+                if (next) {
+                    val highest = database.mangaQueries.getHighestReadChapterNumber(mainId)
+                        .executeAsOneOrNull() ?: 0.0
+                    val now = System.currentTimeMillis()
+                    trackEntryRepository.upsert(
+                        TrackEntry(
+                            contentKey = mainId,
+                            trackerId = current.anilistId,
+                            status = if (highest > 0.0) TrackStatus.WATCHING else TrackStatus.PLAN_TO_WATCH,
+                            progress = highest.toInt(),
+                            totalEpisodes = current.chapters,
+                            startedAt = if (highest > 0.0) now else null,
+                            updatedAt = now,
+                        ),
+                        TrackerType.ANILIST,
+                    )
+                }
+            }.onFailure { e ->
+                Logger.w(TAG, e) { "Tracker toggle failed: ${e.message}" }
+            }
+            _tracker.value = current.copy(isTracked = next)
         }
     }
 

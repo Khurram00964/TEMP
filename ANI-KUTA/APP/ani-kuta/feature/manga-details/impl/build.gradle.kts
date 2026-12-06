@@ -18,6 +18,9 @@ dependencies {
     implementation(project(":core:content"))
     implementation(project(":core:watch-progress"))  // ROUND 209 (Part D): MangaKeys
     implementation(project(":core:download"))  // ROUND 209 (Part F): the chapter downloader
+    implementation(project(":core:anilist"))  // ROUND 209 (Part G): the manga search boundary
+    implementation(project(":core:tracker-api"))  // ROUND 209 (Part G): TrackEntry/TrackStatus
+    implementation(project(":core:tracker-anilist"))  // ROUND 209 (Part G): the identity/track repositories
     implementation(libs.okhttp)  // ROUND 209 (Part F): the per-page requests
     implementation(project(":data:mihon"))
 

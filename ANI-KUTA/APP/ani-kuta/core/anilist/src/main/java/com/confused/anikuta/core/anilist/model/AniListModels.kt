@@ -19,6 +19,10 @@ data class AniListAnime(
     // D-235: Next airing episode — fetched on-demand when the user opens an anime.
     // AniList returns airingAt as Unix SECONDS. Convert to millis (* 1000) when storing.
     val nextAiringEpisode: AniListAiringEpisode? = null,
+    // ROUND 209 (Part G): the MANGA twin's chapter count — the manga search
+    // (type: MANGA) requests `chapters` instead of `episodes`; null for
+    // anime results (their query never asks for it).
+    val chapters: Int? = null,
 ) {
     val displayName: String get() = title.english ?: title.romaji ?: "Unknown"
     val coverUrl: String? get() = coverImage.extraLarge ?: coverImage.large

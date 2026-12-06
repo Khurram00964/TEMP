@@ -404,6 +404,50 @@ class AniListApi(
         json.decodeFromString<SearchResponse>(response).data.Page.media
     }
 
+    /**
+     * ROUND 209 (Part G): the MANGA search — the `type: MANGA` twin of
+     * [searchAnime]. This is the tracker boundary the manga side needs: the
+     * anime-hardcoded queries can never return a manga, so linking a manga to
+     * AniList (and therefore relaying chapter progress) starts HERE.
+     *
+     * Returns AniListAnime-shaped rows with `chapters` set (and `episodes`
+     * null) — the caller reads the count it needs.
+     */
+    suspend fun searchManga(
+        query: String,
+        page: Int = 1,
+        perPage: Int = 20,
+        sort: String = "POPULARITY_DESC",
+    ): List<AniListAnime> = withContext(dispatchers.io) {
+        val gqlQuery = """
+            query (${'$'}search: String, ${'$'}page: Int, ${'$'}perPage: Int, ${'$'}sort: [MediaSort]) {
+                Page(page: ${'$'}page, perPage: ${'$'}perPage) {
+                    media(type: MANGA, search: ${'$'}search, sort: ${'$'}sort) {
+                        id
+                        title { romaji english }
+                        coverImage { large extraLarge }
+                        averageScore
+                        chapters
+                        status
+                        seasonYear
+                    }
+                }
+            }
+        """.trimIndent()
+
+        val variables = buildJsonObject {
+            put("search", query)
+            put("page", page)
+            put("perPage", perPage)
+            put("sort", sort)
+        }
+
+        Logger.d("Anikuta:Core:AniList") { "searchManga(q='$query', page=$page, sort=$sort)" }
+
+        val response = executeQueryWithVariables(gqlQuery, variables)
+        json.decodeFromString<SearchResponse>(response).data.Page.media
+    }
+
     private fun executeQuery(query: String): String {
         val requestBody = buildJsonObject {
             put("query", query)

@@ -90,6 +90,7 @@ fun MangaDetailsScreen(
     BackHandler(enabled = true) { onBack() }
     val state by viewModel.state.collectAsState()
     val chapterDownloads by viewModel.chapterDownloads.collectAsState()
+    val tracker by viewModel.tracker.collectAsState()
     LaunchedEffect(detailsKey) { viewModel.load(detailsKey) }
 
     val listState = rememberLazyListState()
@@ -168,6 +169,8 @@ fun MangaDetailsScreen(
                             status = details.status,
                             sourceName = current.sourceName,
                             chapterCount = chapters.size,
+                            tracker = tracker,
+                            onToggleTracker = { viewModel.toggleTracker() },
                         )
                     }
                     if (continueChapter != null) {
@@ -404,6 +407,8 @@ private fun MangaInfoSection(
     status: String?,
     sourceName: String?,
     chapterCount: Int,
+    tracker: MangaDetailsViewModel.TrackerUi?,
+    onToggleTracker: () -> Unit,
 ) {
     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
         Text(
@@ -419,6 +424,46 @@ private fun MangaInfoSection(
         status?.takeIf { it.isNotBlank() }?.let { MangaInfoRow("Status", it.replaceFirstChar { c -> c.uppercase() }) }
         MangaInfoRow("Chapters", chapterCount.toString())
         sourceName?.takeIf { it.isNotBlank() }?.let { MangaInfoRow("Source", it) }
+        // ROUND 209 (Part G): the tracker link — the auto-linked AniList title
+        // + the user's tracking opt-in (the read bridge relays only TRACKED
+        // manga). Null = no confident AniList match yet (never a silent write).
+        if (tracker != null) {
+            Spacer(Modifier.height(6.dp))
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Track on AniList",
+                            fontFamily = RobotoFamily,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = tracker.linkedTitle,
+                            fontFamily = RobotoFamily,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    androidx.compose.material3.Switch(
+                        checked = tracker.isTracked,
+                        onCheckedChange = { onToggleTracker() },
+                    )
+                }
+            }
+        }
     }
 }
 
