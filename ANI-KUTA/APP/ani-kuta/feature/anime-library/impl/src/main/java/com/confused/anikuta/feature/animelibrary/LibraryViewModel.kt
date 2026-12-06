@@ -43,6 +43,9 @@ class LibraryViewModel(
     // in Koin by anilistModule (DefaultDispatcherProvider) — the auto-resolved
     // constructor param keeps the DI wiring untouched.
     private val dispatchers: com.confused.anikuta.core.common.DispatcherProvider,
+    // ROUND 211: the shell's anime/manga mode (null in tests) — the library
+    // shows the matching slice of the same rows (video vs manga).
+    private val appPreferences: com.confused.anikuta.core.preferences.AppPreferences? = null,
 ) : ViewModel() {
 
     companion object {
@@ -85,6 +88,12 @@ class LibraryViewModel(
 
     private val _state = MutableStateFlow<LibraryState>(LibraryState.Loading)
     val state: StateFlow<LibraryState> = _state.asStateFlow()
+
+    // ── ROUND 211: the anime/manga mode slice ──
+    // Seeded from the persisted pref; collected live so the bottom-bar mode
+    // pill re-slices the library IN PLACE (no reload, no dest jump).
+    private val _contentMode = MutableStateFlow(appPreferences?.contentMode ?: "anime")
+    val contentMode: StateFlow<String> = _contentMode.asStateFlow()
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery
@@ -223,6 +232,18 @@ class LibraryViewModel(
         // through ONE combined, debounced collector that runs the actual
         // filter+sort on the Default dispatcher — typing stays butter-smooth.
         startFilterPipeline()
+        // ROUND 211: a mode flip re-slices the library in place (the same
+        // debounced pipeline — the mode is just another filter input).
+        appPreferences?.let { prefs ->
+            viewModelScope.launch {
+                prefs.contentModeFlow().collect { mode ->
+                    if (_contentMode.value != mode) {
+                        _contentMode.value = mode
+                        runFiltersOffMain()
+                    }
+                }
+            }
+        }
         // Task 62 (round 22 — M4, the 23 synchronous SharedPreferences reads in
         // VM init): the first construction used to parse the whole prefs XML on
         // the Main thread inside the first composition frame. The reads now run
@@ -495,7 +516,7 @@ class LibraryViewModel(
                     // not actually get changed" — the name rides
                     // main_entry.title, which the switch now updates too.
                     val extDisplayFirst = content.displaySource == "extension"
-                    entries.add(
+                        entries.add(
                         LibraryEntry(
                             mainId = mainId,
                             anilistId = details.anilistId,
@@ -511,6 +532,7 @@ class LibraryViewModel(
                             episodes = details.dataEpisodes?.toInt(),
                             seasonYear = details.dataSeasonYear?.toInt(),
                             status = details.dataStatus,
+                            contentType = content.contentType,
                         ),
                     )
                 } else {
@@ -525,6 +547,7 @@ class LibraryViewModel(
                             coverUrl = details?.extThumbnailUrl ?: details?.dataCoverUrl,
                             sourceId = content.extensionId ?: details?.sourceId,
                             animeUrl = content.animeUrl ?: details?.animeUrl,
+                            contentType = content.contentType,
                         ),
                     )
                 }
@@ -1212,6 +1235,10 @@ class LibraryViewModel(
         val query = _searchQuery.value
         val sortType = _sortType.value
         val ascending = _sortAscending.value
+        // ROUND 211: a mode flip mid-derivation must not lose its emission —
+        // capture it and compare alongside the other inputs. (A reload's
+        // single emission still wins: the state-identity check below.)
+        val mode = _contentMode.value
         val entries = masterEntries
         val filtered = withContext(dispatchers.default) {
             filterAndSort(entries, query, sortType, ascending)
@@ -1221,6 +1248,7 @@ class LibraryViewModel(
         if (_searchQuery.value == query &&
             _sortType.value == sortType &&
             _sortAscending.value == ascending &&
+            _contentMode.value == mode &&
             _state.value === current
         ) {
             _state.value = LibraryState.Success(filtered)
@@ -1239,6 +1267,15 @@ class LibraryViewModel(
         ascending: Boolean,
     ): List<LibraryEntry> {
         var filtered = entries
+
+        // ROUND 211: the anime/manga mode slice — "manga" shows only manga
+        // rows; "anime" hides them (the legacy/newbook rows predate the
+        // field and read as video, matching the DB default 'anime').
+        if (_contentMode.value == "manga") {
+            filtered = filtered.filter { it.isManga }
+        } else {
+            filtered = filtered.filter { !it.isManga }
+        }
 
         if (query.isNotBlank()) {
             filtered = filtered.filter { it.title.contains(query, ignoreCase = true) }

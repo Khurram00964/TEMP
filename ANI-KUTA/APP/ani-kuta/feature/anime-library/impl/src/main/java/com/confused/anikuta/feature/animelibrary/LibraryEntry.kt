@@ -40,12 +40,20 @@ data class LibraryEntry(
     // D-242-fix14: per-audio-type episode counts (for advanced RELEASED badges).
     val subEpisodeCount: Int? = null,       // # of cached episodes with SUB audio
     val dubEpisodeCount: Int? = null,       // # of cached episodes with DUB audio
+    // ROUND 211: the main_entry content_type ("anime"/"movie"/…/"manga") —
+    // the library filters by it per the shell's anime/manga mode (the manga
+    // library is the same screen, the manga slice of the same rows).
+    val contentType: String = "anime",
 ) {
     /** Whether this entry can be opened via AniList (has a valid anilistId). */
     val hasAniListId: Boolean get() = anilistId != null && anilistId > 0
 
     /** Whether this entry can be opened via an extension source. */
     val hasExtensionSource: Boolean get() = sourceId != null && animeUrl != null
+
+    /** ROUND 211: whether this is an image (manga) entry — opened via the
+     *  manga details, never the video details/player stacks. */
+    val isManga: Boolean get() = contentType == "manga"
 
     /** Unwatched count = released - watched (null if either is null). */
     val unwatchedCount: Int? get() = releasedEpisodes?.let { r -> watchedCount?.let { w -> (r - w).coerceAtLeast(0) } }
@@ -97,6 +105,7 @@ data class LibraryEntry(
             coverUrl: String?,
             sourceId: Long?,
             animeUrl: String?,
+            contentType: String = "anime",
         ): LibraryEntry {
             return LibraryEntry(
                 mainId = mainId,
@@ -109,6 +118,7 @@ data class LibraryEntry(
                 episodes = null,
                 seasonYear = null,
                 status = null,
+                contentType = contentType,
             )
         }
     }

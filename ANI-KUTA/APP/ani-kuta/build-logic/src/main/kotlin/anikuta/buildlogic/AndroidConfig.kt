@@ -544,8 +544,15 @@ object AndroidConfig {
     // duplicate; the DB row is repaired if it was missing the file).
     // Also: SubtitleEngine.guessExtension gained .ttml (MPV detects external
     // sub formats by extension).
-    const val versionCode = 10236
-    const val versionName = "1.1.136"
+    // ROUND 211 (v1.1.137): the v1.1.136 DEVICE REPORT REPAIRS - the Mihon
+    // Available fetch triggers + the Mihon detail page; the mode-gated
+    // search sheets (manga source picker = Mihon only, data-source picker
+    // = AniList manga); the shell rework (dedicated Manga destination,
+    // mode-aware nav items, in-tab mode switch, Separate hides the pill);
+    // the manga library (content_type slice + real main_entry mint +
+    // bookmark toggle + reader adoption).
+    const val versionCode = 10237
+    const val versionName = "1.1.137"
     // ROUND 197 (v1.1.133): THE v1.1.132 DEVICE REPORT - THE PANELS, SETTLED.
     // - The glass/blur is retired (the user's call): Modifier.glass is ONE
     //   solid colour - the card surface pulled 6% toward the accent - plus the

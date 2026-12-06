@@ -101,9 +101,18 @@ fun MangaSettingsScreen(
                             },
                         )
                         Text(
-                            text = "Combined keeps anime and manga in one app with a mode switch; " +
-                                "Separate launches straight into one side (use the launcher shortcut). " +
-                                "Your library, history and tracking stay one database either way.",
+                            // ROUND 211: the copy now describes what Separate
+                            // actually does (hides the in-app pill; the Manga
+                            // tab stays; the launcher icon picks the form).
+                            text = if (presentation == "separate") {
+                                "Separate hides the in-app Anime | Manga switch — use the " +
+                                    "ANI-KUTA Manga launcher icon to open straight into manga. " +
+                                    "The Manga tab stays, and your library, history and tracking remain one database."
+                            } else {
+                                "Combined keeps the Anime | Manga switch pill above the bottom " +
+                                    "bar, plus the dedicated Manga tab. Your library, history and " +
+                                    "tracking stay one database either way."
+                            },
                             fontFamily = RobotoFamily,
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

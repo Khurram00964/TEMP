@@ -283,6 +283,74 @@ class ContentResolver(
     }
 
     /**
+     * ROUND 211: resolve a Mihon manga to its library identity.
+     * - If a main_entry exists for this (extensionId, mangaUrl) → return it.
+     * - Else create one with content_type 'manga' / content_format 'images'
+     *   (the 8.sqm seed doctrine) + the content_details row, so the title
+     *   can be saved to the library and read progress keys on a real UUID.
+     *
+     * The contentId uses the SAME generator as the video path (system
+     * "mihon") — one identity scheme for every ecosystem.
+     *
+     * @param extensionId The Mihon source's Long id (the main_entry extension_id).
+     * @param mangaUrl The manga's URL slug on the source (the anime_url twin).
+     * @param title The manga title (from the source details).
+     * @param thumbnailUrl The cover URL (written to the ext axis at mint).
+     */
+    fun resolveOrCreateForManga(
+        extensionId: Long,
+        mangaUrl: String,
+        title: String,
+        thumbnailUrl: String? = null,
+    ): String {
+        val existing = repo.getMainEntryByExtension(extensionId, mangaUrl)
+        if (existing != null) {
+            Logger.d(TAG) { "Manga $extensionId/$mangaUrl → existing mainId=${existing.mainId}" }
+            return existing.mainId
+        }
+        val mainId = UUID.randomUUID().toString()
+        val now = System.currentTimeMillis()
+        val system = repo.getSystemByName("mihon")
+        val contentId = ContentIdGenerator.generate(
+            dataSource = null,
+            system = "mihon",
+            repoUrl = null,
+            extensionPkg = null,
+            sourceId = extensionId,
+            animeUrl = mangaUrl,
+        )
+        val record = ContentRecord(
+            mainId = mainId,
+            contentId = contentId,
+            title = title,
+            contentType = "manga",
+            contentFormat = "images",
+            dataSourceId = null,
+            systemId = system?.id,
+            extensionRepoId = null,
+            extensionId = extensionId,
+            sourceId = extensionId,
+            animeUrl = mangaUrl,
+            displaySource = "extension",
+            createdAt = now,
+            updatedAt = now,
+        )
+        repo.insertMainEntry(record)
+        repo.upsertContentDetails(
+            ContentDetails(
+                mainId = mainId,
+                extensionType = "mihon",
+                extensionId = extensionId.toString(),
+                sourceId = extensionId,
+                animeUrl = mangaUrl,
+                extThumbnailUrl = thumbnailUrl,
+            ),
+        )
+        Logger.i(TAG) { "Created manga content: mainId=$mainId, title='$title'" }
+        return mainId
+    }
+
+    /**
      * Link an AniList ID to an existing main_entry (when auto-link matches).
      * Stores the data-source axis on content_details + updates main_entry.dataSourceId.
      * The mainId stays the same.

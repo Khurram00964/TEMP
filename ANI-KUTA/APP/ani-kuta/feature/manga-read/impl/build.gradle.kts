@@ -15,6 +15,7 @@ dependencies {
     implementation(project(":core:provider-api"))
     implementation(project(":core:database"))
     implementation(project(":core:watch-progress"))
+    implementation(project(":core:content"))  // ROUND 211: ContentResolver (the main_entry mint)
     implementation(project(":data:mihon"))
 
     implementation(platform(libs.koin.bom))

@@ -3,6 +3,7 @@ package com.confused.anikuta.feature.mangaread
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.confused.anikuta.core.common.Logger
+import com.confused.anikuta.core.content.ContentResolver
 import com.confused.anikuta.core.database.AnikutaDatabase
 import com.confused.anikuta.core.providerapi.ImageExtensionProvider
 import com.confused.anikuta.core.providerapi.SourceChapter
@@ -32,6 +33,9 @@ import kotlinx.coroutines.withContext
 class MangaReaderViewModel(
     private val provider: ImageExtensionProvider,
     private val database: AnikutaDatabase,
+    // ROUND 211: mints/adopts the real main_entry identity (the same mint
+    // the details page uses) so read progress keys on the library UUID.
+    private val contentResolver: ContentResolver,
 ) : ViewModel() {
 
     companion object {
@@ -100,7 +104,22 @@ class MangaReaderViewModel(
                     _state.value = UiState.Failed("This chapter has no readable pages.")
                     return@launch
                 }
-                mainId = key.mainId ?: "mihon:${source.sourceId}:${key.mangaUrl}"
+                // ROUND 211: mint/adopt the real main_entry identity (the
+                // key's mainId wins — details/library taps); the legacy
+                // source-key composition survives as the fallback.
+                mainId = key.mainId ?: withContext(Dispatchers.IO) {
+                    runCatching {
+                        contentResolver.resolveOrCreateForManga(
+                            extensionId = key.sourceId,
+                            mangaUrl = key.mangaUrl,
+                            title = key.title ?: "",
+                            thumbnailUrl = null,
+                        )
+                    }.getOrElse { e ->
+                        Logger.w(TAG, e) { "Manga identity mint failed — falling back to the source key: ${e.message}" }
+                        "mihon:${source.sourceId}:${key.mangaUrl}"
+                    }
+                }
                 chapterKey = MangaKeys.build(mainId!!, key.chapterNumber)
                 sessionChapterKey = chapterKey
                 sessionStartedAt = System.currentTimeMillis()

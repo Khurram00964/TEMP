@@ -1792,7 +1792,20 @@ fun AppRoot() {
                     // target") and ext-linked ones lost the TMDB identity.
                     val libKindPrefix = entry.mainId.substringBefore(":")
                     val libRemoteId = entry.mainId.substringAfter(":").toLongOrNull()
-                    if (libKindPrefix in setOf("tmdb", "tmdb_movie", "tmdb_tv", "tvmaze", "mal", "simkl") && libRemoteId != null) {
+                    // ROUND 211: manga entries open the manga details (never
+                    // the video stacks) — the key adopts the library identity.
+                    if (entry.isManga && entry.sourceId != null && entry.animeUrl != null) {
+                        pushKey(
+                            com.confused.anikuta.feature.mangadetails.MangaDetailsKey(
+                                sourceId = entry.sourceId!!,
+                                mangaUrl = entry.animeUrl!!,
+                                title = entry.title,
+                                thumbnailUrl = entry.coverUrl,
+                                mainId = entry.mainId,
+                                transitionKey = libraryCoverKey(entry.coverUrl),
+                            )
+                        )
+                    } else if (libKindPrefix in setOf("tmdb", "tmdb_movie", "tmdb_tv", "tvmaze", "mal", "simkl") && libRemoteId != null) {
                         val libKindIndex = when (libKindPrefix) {
                             "tmdb" -> 1
                             "tmdb_movie" -> 5

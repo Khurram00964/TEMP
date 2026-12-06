@@ -6,6 +6,7 @@ import com.confused.anikuta.core.common.Logger
 import com.confused.anikuta.core.anilist.api.AniListApi
 import com.confused.anikuta.core.content.ContentIdentity
 import com.confused.anikuta.core.content.ContentRepository
+import com.confused.anikuta.core.content.ContentResolver
 import com.confused.anikuta.core.database.AnikutaDatabase
 import com.confused.anikuta.core.download.ChapterDownloader
 import com.confused.anikuta.core.download.DownloadManager
@@ -48,6 +49,10 @@ class MangaDetailsViewModel(
     private val anilistApi: AniListApi,
     private val trackingStateRepository: TrackingStateRepository,
     private val trackEntryRepository: TrackEntryRepository,
+    // ROUND 211: mints the real main_entry identity (the chapter/read keys
+    // and the library bookmark key on it); the legacy source-key mainId
+    // survives only for titles that predate the mint.
+    private val contentResolver: ContentResolver,
 ) : ViewModel() {
 
     companion object {
@@ -95,6 +100,37 @@ class MangaDetailsViewModel(
     private val _chapterDownloads = MutableStateFlow<Map<String, String>>(emptyMap())
     val chapterDownloads: StateFlow<Map<String, String>> = _chapterDownloads.asStateFlow()
 
+    /** ROUND 211: the library bookmark state (the banner toggle). */
+    private val _inLibrary = MutableStateFlow(false)
+    val inLibrary: StateFlow<Boolean> = _inLibrary.asStateFlow()
+
+    /** The minted / adopted identity — exposed so the reader tap can key
+     *  its progress on the SAME mainId the details page used. */
+    private val _mainId = MutableStateFlow<String?>(null)
+    val mainId: StateFlow<String?> = _mainId.asStateFlow()
+
+    /** The bookmark toggle — addToDefaultCategory / removeFromLibrary (the
+     *  anime details pattern). The minted identity must exist first. */
+    fun toggleLibrary() {
+        val mainId = loadedMainId ?: return
+        // The legacy source-key identity has no main_entry row — the toggle
+        // is inert until a mint has happened (load() mints eagerly).
+        if (mainId.startsWith("mihon:")) return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                if (_inLibrary.value) {
+                    contentRepository.removeFromLibrary(mainId)
+                    _inLibrary.value = false
+                    Logger.i(TAG) { "Removed manga from library: $mainId" }
+                } else {
+                    contentRepository.addToDefaultCategory(mainId)
+                    _inLibrary.value = true
+                    Logger.i(TAG) { "Added manga to library (Default): $mainId" }
+                }
+            }.onFailure { e -> Logger.w(TAG, e) { "Library toggle failed: ${e.message}" } }
+        }
+    }
+
     fun load(key: MangaDetailsKey) {
         if (loadedKey == key && _state.value is UiState.Loaded) return
         loadedKey = key
@@ -116,8 +152,28 @@ class MangaDetailsViewModel(
                 )
                 val details = provider.fetchContentDetails(content).first()
                 val chapters = provider.fetchChapterList(content).first()
-                val mainId = key.mainId ?: resolveMainId(source, key.mangaUrl)
+                // ROUND 211: mint/adopt the real main_entry identity (the
+                // key's mainId wins — library/continue-reading taps). The
+                // legacy source-key composition survives below as the
+                // fallback for pre-mint titles.
+                val mainId = key.mainId ?: withContext(Dispatchers.IO) {
+                    runCatching {
+                        contentResolver.resolveOrCreateForManga(
+                            extensionId = key.sourceId,
+                            mangaUrl = key.mangaUrl,
+                            title = details.title.ifBlank { key.title ?: "" },
+                            thumbnailUrl = details.thumbnailUrl ?: key.thumbnailUrl,
+                        )
+                    }.getOrElse { e ->
+                        Logger.w(TAG, e) { "Manga identity mint failed — falling back to the source key: ${e.message}" }
+                        resolveMainId(source, key.mangaUrl)
+                    }
+                }
                 loadedMainId = mainId
+                _mainId.value = mainId
+                _inLibrary.value = withContext(Dispatchers.IO) {
+                    runCatching { contentRepository.isInLibrary(mainId) }.getOrDefault(false)
+                }
                 cacheChapters(mainId, chapters)
                 refreshChapterDownloads(mainId, chapters)
                 loadedSource = source

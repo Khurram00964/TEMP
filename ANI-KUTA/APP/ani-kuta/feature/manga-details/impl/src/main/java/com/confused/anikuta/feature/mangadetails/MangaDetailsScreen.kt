@@ -30,6 +30,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -91,6 +93,9 @@ fun MangaDetailsScreen(
     val state by viewModel.state.collectAsState()
     val chapterDownloads by viewModel.chapterDownloads.collectAsState()
     val tracker by viewModel.tracker.collectAsState()
+    // ROUND 211: the minted identity + bookmark state (the banner toggle).
+    val inLibrary by viewModel.inLibrary.collectAsState()
+    val mintedMainId by viewModel.mainId.collectAsState()
     LaunchedEffect(detailsKey) { viewModel.load(detailsKey) }
 
     val listState = rememberLazyListState()
@@ -150,6 +155,8 @@ fun MangaDetailsScreen(
                             title = details.title,
                             coverUrl = details.thumbnailUrl ?: detailsKey.thumbnailUrl,
                             onBack = onBack,
+                            inLibrary = inLibrary,
+                            onToggleLibrary = { viewModel.toggleLibrary() },
                         )
                     }
                     if (!details.genres.isNullOrEmpty()) {
@@ -186,7 +193,7 @@ fun MangaDetailsScreen(
                                             chapterUrl = continueChapter.chapter.url
                                                 ?: continueChapter.chapter.externalId,
                                             chapterNumber = continueChapter.chapter.number.toFloat(),
-                                            mainId = detailsKey.mainId,
+                                            mainId = mintedMainId ?: detailsKey.mainId,
                                             startPage = continueChapter.lastPage,
                                             title = details.title,
                                             chapterName = continueChapter.chapter.name,
@@ -224,7 +231,7 @@ fun MangaDetailsScreen(
                                         mangaUrl = detailsKey.mangaUrl,
                                         chapterUrl = chapterUi.chapter.url ?: chapterUi.chapter.externalId,
                                         chapterNumber = chapterUi.chapter.number.toFloat(),
-                                        mainId = detailsKey.mainId,
+                                        mainId = mintedMainId ?: detailsKey.mainId,
                                         startPage = chapterUi.lastPage,
                                         title = details.title,
                                         chapterName = chapterUi.chapter.name,
@@ -252,6 +259,9 @@ private fun MangaBanner(
     title: String,
     coverUrl: String?,
     onBack: () -> Unit,
+    // ROUND 211: the library bookmark toggle (in the top action row).
+    inLibrary: Boolean = false,
+    onToggleLibrary: () -> Unit = {},
 ) {
     Box(modifier = Modifier.fillMaxWidth()) {
         Box(
@@ -305,6 +315,21 @@ private fun MangaBanner(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+            // ROUND 211: the library bookmark (filled = in the library).
+            Surface(
+                color = Color.Black.copy(alpha = 0.4f),
+                shape = CircleShape,
+                modifier = Modifier.size(40.dp).clickable(onClick = onToggleLibrary),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (inLibrary) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                        contentDescription = if (inLibrary) "Remove from library" else "Add to library",
                         tint = Color.White,
                         modifier = Modifier.size(22.dp),
                     )
