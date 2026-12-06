@@ -7,9 +7,9 @@
 
 ## 1. Current state (one screen)
 
-- **Debug line:** `v1.1.137 / 10237` — **LIVE** on `Khurram00964/TEMP` (stable, arm64 debug APK + sums).
-  (v1.1.136 was the round-209/210 demo build; round 211 repaired the device
-  findings — see §8.)
+- **Debug line:** `v1.1.138 / 10238` — **LIVE** on `Khurram00964/TEMP` (stable, arm64 debug APK + sums).
+  (v1.1.136 was the round-209/210 demo build; round 211 repaired its findings
+  (§8); round 212 repaired the v1.1.137 report — see §9.)
 - **DB schema: v9** (`.sqm` 1-8; `8.sqm` is the manga tables). The professional-line
   upgrade path (v1.1.8 = schema 4 → this head) is **unchanged and device-verified** —
   the ROUND 205 gate (`oldVersion > 4` on the two season columns) still holds; `8.sqm`
@@ -173,7 +173,7 @@ Helper scripts in `C:/Users/khurr/AppData/Local/Temp/anikuta-watch/`:
 `watch_ci.py <FULL sha> <minutes>`, `run_errors.py <run_id>` (prints the `e: file:` errors),
 `scan_kotlin_comments.py <files…>`, `bracecheck.py <file>`.
 
-**The expected device test (v1.1.137):**
+**The expected device test (v1.1.138):**
 1. Extensions → **Mihon** tab → add `https://raw.githubusercontent.com/keiyoushi/extensions/repo`
    → install a source → Trust.
 2. Search → switch **Anime | Manga** to Manga → the sources appear → results.
@@ -258,4 +258,70 @@ bar shows Home / Library / Manga / Search / More; the pill in Library stays
 in Library (manga slice); Separate hides the pill; bookmark a manga from
 its details → it appears in the Library's manga slice; reading keeps
 resuming across the details → reader → library loop.
+
+## 9. Round 212 (2026-12-06) — the v1.1.137 device-report repairs
+
+The user device-tested v1.1.137 (updated cleanly) and reported: cold-open
+showed manga shelves with "Home" highlighted; Library showed "61 in Library"
+over an empty grid; the Manga destination showed browse shelves (with
+"couldn't load this source" per-extension) instead of a library; Search in
+manga mode returned ANIME results, showed "Search anime", and hung forever
+after picking a source (no cover images in the picker); the manga
+data-source picker had no MyAnimeList; the Mihon Available list still
+looked incomplete. All code-verified; fixed in 3 gated parts (build runs
+`47642432572` + `47643534972` + `47645437783` GREEN — the Part 3 push's own
+run was superseded/cancelled by the bump push; the bump run builds the same
+tree; debug `v1.1.138/10238`).
+
+1. **Shell + library destinations.** Root causes: the highlight came from
+   the remembered `currentTab` (false after a manga-mode cold start or a
+   pill flip); the "manga" route pushed `MangaBrowseKey` (the shelves); the
+   Library VM sliced by the SHELL mode while counting ALL rows. Fixes:
+   `derivedRoute` (from `currentKey` + mode; `currentTab` only seeds
+   cold-start restore) drives `currentRoute`; new `MangaLibraryKey` — the
+   Manga destination renders the shared `LibraryScreen` with
+   `forcedMode="manga"` (saved entries + search + categories; empty with
+   the same chrome when nothing is bookmarked — NEVER the shelves) and the
+   Library destination passes `forcedMode="anime"`; `LibraryViewModel`
+   gained `_forcedMode`/`effectiveMode` + `setForcedMode` (captured in the
+   D-290 guard) and `refreshSliceCounts()` (header total + category counts
+   from the slice, refreshed at every emission tail); the empty copy
+   follows the slice. **The pill no longer navigates** (`setContentMode`
+   only — destinations force their slices; Search/Home re-slice in place).
+2. **Search + shelves + picker.** Root causes: `loadDefaults()` early-
+   returned on `showingDefaults` BEFORE the manga dispatch (stale anime
+   defaults survived a mode flip); the manga one-shot collect had no
+   timeout (a hung source spun forever); the placeholder was hardcoded
+   "Search anime..."; the facade `Source` carried no icon; every shelf
+   threw on `getPopularManga` for sources without that feed. Fixes:
+   `onContentModeChange` resets `showingDefaults` + cancels `defaultsJob`;
+   `firstOrNullTimed` (30s `MANGA_FETCH_TIMEOUT_MS`) on the registry,
+   defaults, search, and paging fetches; `placeholder` param on `SearchBar`
+   ("Search manga..." in manga mode, both call sites); the facade `Source`
+   gained a body `icon` var (provider joins the parent extension's Drawable
+   by source id; picker rows render the icon or a letter tile); the
+   provider falls back popular → `getLatestUpdates`; the shelf failure
+   state gained an in-place Retry (`retryCount`).
+3. **Manga metadata + Available honesty.** Root causes: the manga
+   DataSourcePicker offered AniList only; `search()` routed ALL manga-mode
+   queries to the facade (never the metadata kinds); the empty shelves'
+   "filtered" state was indistinguishable from an empty repo. Fixes:
+   `MalApi.searchManga` (GET /manga, `MalManga` DTOs) + `MalTracker.
+   searchMangaWithMeta`; the picker gained the MAL "Manga" row; `search()`
+   routes the metadata kinds (ANILIST/MAL) to `searchDataSource` in manga
+   mode (AniList `searchManga` type:MANGA + MAL /manga, with the
+   `ANILIST_MANGA_SEARCH`/`MAL_MANGA_SEARCH` paging modes + load-more
+   branches and popular-manga metadata defaults); manga results tap into
+   the hand-off dialog (manga copy) → picker → `findInManga`; the parse
+   lib-gate counts (`FetchedIndex.unsupportedLibCount` both shapes →
+   `MihonExtensionManager.unsupportedLibCount`) render with the
+   NSFW-hidden count as notes above the rows and in the empty state.
+
+**Expected v1.1.138 device test:** cold-open in manga mode highlights
+Manga; Library shows the 61 video entries (count matches); Manga shows the
+manga library (empty state + "0 in Library" until you bookmark — then the
+entries); Search manga mode returns manga (AniList/MAL metadata OR the
+picked Mihon source), "Search manga" hint, no hangs; the picker rows show
+icons; the manga home shelves load (or Retry in place); Extensions →
+Mihon → Available explains any hidden/skipped counts.
 

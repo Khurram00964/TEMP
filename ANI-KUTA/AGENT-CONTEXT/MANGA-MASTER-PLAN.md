@@ -35,6 +35,29 @@
 > link sheet, chapter pause/resume parity, profile read-time merge — see §5 of the
 > round-210 handoff.
 
+> ## ✅ ROUND 212 (2026-12-06): THE v1.1.137 DEVICE-REPORT REPAIRS (debug v1.1.138/10238)
+>
+> The v1.1.137 device test found: a false nav highlight on cold open; "61 in
+> Library" over an empty grid; the Manga destination showing browse shelves
+> instead of a library; manga-mode Search returning anime (stale defaults),
+> "Search anime" hint, perpetual loading, bare-text picker rows; no
+> MyAnimeList in the manga picker; Available still reading incomplete. Every
+> root cause was code-verified; fixes CI-gated per part (runs 47642432572 +
+> 47643534972 + 47645437783 GREEN; v1.1.138 release run 47646121085).
+>
+> | # | Finding | Fix |
+> |---|---|---|
+> | **1** | False highlight + Library empty + Manga = shelves | `derivedRoute` from screen+mode; **Library forces the video slice, MangaLibraryKey forces the manga slice** on the shared LibraryScreen; `refreshSliceCounts()` makes the header/categories slice-aware; **the pill never navigates** |
+> | **2** | Manga Search = anime results, hung spinner | Mode flip resets the defaults guards; **30s bounded manga fetches**; "Search manga..." hint (both bars) |
+> | **3** | Picker rows bare text | The facade `Source` carries the parent extension's icon (provider join); rows render icon or letter tile |
+> | **4** | Shelves "couldn't load" per source | Popular → latest fallback in the provider; in-place Retry on the shelf |
+> | **5** | No MAL in the manga picker | The MAL manga boundary: `MalApi.searchManga` (/manga) + tracker entry + the picker row; `search()` routes the metadata kinds in manga mode (AniList type:MANGA + MAL /manga, paging + defaults); manga results tap into the Mihon hand-off |
+> | **6** | Available reads incomplete | `unsupportedLibCount` threaded parse → manager → section + the NSFW-hidden count as notes (empty state + above the rows) |
+>
+> **Still deferred (unchanged):** Kitsu/MangaUpdates/Shikimori tracker
+> modules, the manual manga link sheet, chapter pause/resume parity,
+> profile read-time merge.
+
 > **User's order:** clone Mihon's manga functionality (same extensions, same base) into
 > ANI-KUTA, reskinned in our format, with our own additions on top. Wizard opt-in +
 > Settings toggle; two launch forms (anime form / manga form) OR combined in one app;

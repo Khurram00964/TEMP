@@ -21,6 +21,12 @@ You are the AI agent for **ANI-KUTA** — an Android multi-content streaming/dow
 > - **Deferred (own rounds):** MAL manga, Kitsu/MangaUpdates/Shikimori tracker modules, a manual manga link sheet, chapter pause/resume, manga in Library/Profile.
 > - The user is device-testing v1.1.136 next — expect manga refinement feedback.
 
+> **⚡ ROUND 212 REFRESH (2026-12-06) — THE v1.1.137 DEVICE-REPORT REPAIRS; read before manga work:**
+> - **Debug v1.1.138 / 10238 is LIVE on TEMP** (stable, arm64). The v1.1.137 test found: a false nav highlight, "61 in Library" over an empty grid, the Manga destination showing browse shelves, manga-mode Search returning anime + hanging, no MAL row, bare picker rows.
+> - **The six fixes:** (1) `derivedRoute` (screen+mode); **Library forces the video slice, MangaLibraryKey forces the manga slice** on the shared LibraryScreen; slice-aware counts; **the pill never navigates**. (2) Mode-flip defaults-guard reset + 30s bounded manga fetches + "Search manga..." hint. (3) Facade `Source.icon` (picker rows show icons). (4) Popular→latest shelf fallback + in-place Retry. (5) **The MAL manga boundary** (/manga search + picker row + AniList/MAL metadata routing + the Mihon hand-off). (6) Available honesty notes (NSFW-hidden + unsupported-lib counts).
+> - **Full detail:** `HANDOFF-ROUND-210-MANGA.md` §9 + the ROUND 212 block in `MANGA-MASTER-PLAN.md`.
+> - DB schema still **v9**; official latest remains **v1.1.9** (a professional manga release needs the user's explicit order + PAT).
+
 > **⚡ ROUND 211 REFRESH (2026-12-06) — THE v1.1.136 DEVICE-REPORT REPAIRS; read before manga work:**
 > - **Debug v1.1.137 / 10237 is LIVE on TEMP** (stable, arm64). The user's v1.1.136 test found five gaps; all fixed + CI-gated (build runs 47620524746 + 47621131011 green).
 > - **The five fixes:** (1) the Mihon Available fetch triggers now fire on Extensions entry + repo-count change, and per-repo fetch errors render in the section; (2) `MihonDetailScreen` + `MihonDetailKey` — the Mihon rows' detail taps were dead; (3) the search sheets are mode-gated (manga: Mihon sources only + AniList·Manga data source; the picked manga source persists); (4) the shell gained a **dedicated Manga destination** (5 items; Library = video glyph PlayCircle), the mode pill stays **in-tab**, and **Separate hides the pill**; (5) the **manga library is real** — `LibraryEntry.contentType` + the VM's mode slice, the `ContentResolver.resolveOrCreateForManga` mint adopted by details+reader, the bookmark toggle, manga library taps → `MangaDetailsKey`.
