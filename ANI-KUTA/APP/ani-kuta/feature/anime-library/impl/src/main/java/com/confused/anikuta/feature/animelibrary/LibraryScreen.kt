@@ -269,8 +269,17 @@ private fun rememberScrollVelocityFactor(position: () -> Int): State<Float> {
 @Composable
 fun LibraryScreen(
     onNavigateToDetails: (LibraryEntry) -> Unit,
+    // ROUND 212: the destination's slice — "anime" (the Library tab) or
+    // "manga" (the Manga tab); null follows the shell mode (legacy callers).
+    forcedMode: String? = null,
     viewModel: LibraryViewModel = koinViewModel(),
 ) {
+    // ROUND 212: pin the destination slice for this composition (the VM is
+    // Activity-scoped, so the value carries across tab switches — each
+    // destination's screen sets its own on entry).
+    LaunchedEffect(forcedMode) {
+        viewModel.setForcedMode(forcedMode)
+    }
     // D-140/D-290: live reload on resume — when the user navigates back to the
     // library (e.g. after bookmarking from the details page), the list should
     // refresh. LaunchedEffect(Unit) runs once per composition entering the
@@ -301,6 +310,11 @@ fun LibraryScreen(
     // content state, the display mode (grid/list branch), the header count,
     // and the selection state.
     val state by viewModel.state.collectAsState()
+    // ROUND 212: the effective slice for this screen's copy (forced
+    // destination slice wins; else the shell mode the VM follows).
+    val effectiveForcedMode by viewModel.forcedMode.collectAsState()
+    val effectiveContentMode by viewModel.contentMode.collectAsState()
+    val isMangaSlice = (effectiveForcedMode ?: effectiveContentMode) == "manga"
     // ROUND 188: the first covers tint the ambient field (the CONTENT style
     // only - the binder is a no-op otherwise).
     val ambientCovers = remember(state) {
@@ -624,7 +638,13 @@ fun LibraryScreen(
 
                     is LibraryState.Empty -> EmptyState(
                         title = "Your library is empty",
-                        description = "Browse anime and add them to your library.",
+                        // ROUND 212: the empty copy follows the slice (the
+                        // manga library is the same screen, manga rows).
+                        description = if (isMangaSlice) {
+                            "Browse manga and add them to your library."
+                        } else {
+                            "Browse anime and add them to your library."
+                        },
                         icon = Icons.AutoMirrored.Filled.MenuBook,
                     )
 

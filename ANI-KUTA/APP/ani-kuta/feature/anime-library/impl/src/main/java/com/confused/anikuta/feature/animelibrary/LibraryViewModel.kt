@@ -95,6 +95,31 @@ class LibraryViewModel(
     private val _contentMode = MutableStateFlow(appPreferences?.contentMode ?: "anime")
     val contentMode: StateFlow<String> = _contentMode.asStateFlow()
 
+    // ── ROUND 212: the destination-forced slice ──
+    // The Library destination ALWAYS shows the video slice and the Manga
+    // destination ALWAYS shows the manga slice — regardless of the shell's
+    // persisted mode (the v1.1.137 report: tapping Library while the mode
+    // was "manga" hid all 61 anime rows behind an empty grid; tapping
+    // Manga showed the browse shelves instead of a library). The screen
+    // passes its slice at composition (null = follow the shell mode — the
+    // pre-212 behaviour, kept for any legacy caller); once set, the mode
+    // drives [effectiveMode] and the pill no longer re-slices this screen.
+    private val _forcedMode = MutableStateFlow<String?>(null)
+    val forcedMode: StateFlow<String?> = _forcedMode.asStateFlow()
+
+    /** The slice this screen actually renders: the forced destination slice
+     *  when set, else the shell mode. */
+    private val effectiveMode: String
+        get() = _forcedMode.value ?: _contentMode.value
+
+    /** Sets (or clears, with null) the destination-forced slice. Called by
+     *  the screen at composition; a change re-derives the list in place. */
+    fun setForcedMode(mode: String?) {
+        if (_forcedMode.value == mode) return
+        _forcedMode.value = mode
+        viewModelScope.launch { runFiltersOffMain() }
+    }
+
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery
 
@@ -333,6 +358,31 @@ class LibraryViewModel(
     /** The unfiltered, unsorted entries of the current category view (D-290). */
     private var masterEntries: List<LibraryEntry> = emptyList()
 
+    /**
+     * ROUND 212: re-derives the header total + per-category counts from the
+     * FULL loaded set, sliced by the effective mode. Called at every
+     * emission tail (load + filter pipeline + forced-mode set) so the
+     * counts always describe the rows this screen can show. The per-category
+     * counts come from [allLibraryItems] joined to [allEntries] by mainId
+     * (the same in-memory derivation as the category view).
+     */
+    private fun refreshSliceCounts() {
+        val manga = effectiveMode == "manga"
+        val sliceIds = HashSet<String>(allEntries.size)
+        for (entry in allEntries) {
+            if (entry.isManga == manga) sliceIds.add(entry.mainId)
+        }
+        _totalEntries.value = sliceIds.size
+        val counts = mutableMapOf<Long, Int>()
+        for (item in allLibraryItems) {
+            if (item.mainId in sliceIds) {
+                counts[item.categoryId] = (counts[item.categoryId] ?: 0) + 1
+            }
+        }
+        _categoryCounts.value = counts
+        Logger.d(TAG) { "Slice counts (${if (manga) "manga" else "video"}): total=${sliceIds.size}" }
+    }
+
     // ── Task 64 (round 24 — R2, the category-switch DB re-run) ───────────────
     //
     // The v0.4.10/v0.4.11 device rounds: "switching to an unloaded category
@@ -468,9 +518,13 @@ class LibraryViewModel(
             val items = contentRepository.getAllLibraryItems()
             val selectedCategoryId = _selectedCategoryId.value
 
-            // Per-category counts + total across ALL categories (D-143). The
-            // unique (main_id, category_id) index guarantees at most one row per
-            // pair, so counting rows == counting distinct mainIds per category.
+            // ROUND 212: counts are SLICE-AWARE (the effective mode) — the
+            // header/chips count only the rows this screen can show (the
+            // v1.1.137 report: "61 in Library" over an empty manga-slice
+            // grid). The records query below carries content_type per row;
+            // the slice counts derive from it once built (see the emission
+            // tail). Until then this raw-items count is only the fallback
+            // for the empty-database case (refreshed right after).
             val counts = mutableMapOf<Long, Int>()
             for (item in items) {
                 counts[item.categoryId] = (counts[item.categoryId] ?: 0) + 1
@@ -576,6 +630,7 @@ class LibraryViewModel(
                 allLibraryItems = items
                 allEntriesLoaded = true
                 masterEntries = emptyList()
+                refreshSliceCounts()
                 _state.value = LibraryState.Empty
             } else {
                 // Batch queries 5-7: badge enrichment (released count, audio, watched).
@@ -589,6 +644,7 @@ class LibraryViewModel(
                 // computed BEFORE any state write, so no unsorted intermediate
                 // ordering can ever be composed (the key-anchor jump bug).
                 masterEntries = categoryViewOf(entries, items, selectedCategoryId)
+                refreshSliceCounts()
                 _state.value = LibraryState.Success(
                     filterAndSort(
                         entries = masterEntries,
@@ -1238,7 +1294,9 @@ class LibraryViewModel(
         // ROUND 211: a mode flip mid-derivation must not lose its emission —
         // capture it and compare alongside the other inputs. (A reload's
         // single emission still wins: the state-identity check below.)
-        val mode = _contentMode.value
+        // ROUND 212: capture the EFFECTIVE mode (forced slice included).
+        val mode = effectiveMode
+        val forcedAtCapture = _forcedMode.value
         val entries = masterEntries
         val filtered = withContext(dispatchers.default) {
             filterAndSort(entries, query, sortType, ascending)
@@ -1248,10 +1306,12 @@ class LibraryViewModel(
         if (_searchQuery.value == query &&
             _sortType.value == sortType &&
             _sortAscending.value == ascending &&
-            _contentMode.value == mode &&
+            effectiveMode == mode &&
+            _forcedMode.value == forcedAtCapture &&
             _state.value === current
         ) {
             _state.value = LibraryState.Success(filtered)
+            refreshSliceCounts()
         }
     }
 
@@ -1271,7 +1331,9 @@ class LibraryViewModel(
         // ROUND 211: the anime/manga mode slice — "manga" shows only manga
         // rows; "anime" hides them (the legacy/newbook rows predate the
         // field and read as video, matching the DB default 'anime').
-        if (_contentMode.value == "manga") {
+        // ROUND 212: the slice is the EFFECTIVE mode (destination-forced
+        // when the screen set one, else the shell mode).
+        if (effectiveMode == "manga") {
             filtered = filtered.filter { it.isManga }
         } else {
             filtered = filtered.filter { !it.isManga }

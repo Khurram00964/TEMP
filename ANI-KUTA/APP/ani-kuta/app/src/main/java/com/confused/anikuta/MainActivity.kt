@@ -630,6 +630,9 @@ private val rootTabKeys = setOf(
     MoreKey::class,
     // ROUND 209 (Part C): the manga home is a root tab in manga mode.
     com.confused.anikuta.feature.mangabrowse.MangaBrowseKey::class,
+    // ROUND 212: the manga library destination (the shared LibraryScreen,
+    // manga slice) is a root tab too.
+    com.confused.anikuta.feature.mangabrowse.MangaLibraryKey::class,
 )
 
 /**
@@ -921,6 +924,24 @@ fun AppRoot() {
         androidx.compose.runtime.mutableStateListOf<NavKey>(initialKey)
     }
     val currentKey = backstack.last()
+
+    // ── ROUND 212: the DERIVED nav route ──
+    // The highlight derives from the actual screen + mode — never from the
+    // remembered tab alone (the v1.1.137 report: cold-open in manga mode
+    // showed the manga shelves with "Home" highlighted). The remembered
+    // tab only seeds cold-start restore; every live route comes from here:
+    // Library→"library", MangaBrowse/MangaLibrary→"manga", Search→"search",
+    // More→"more", Browse→"browse" — so the pill and the highlights always
+    // agree with what's on screen.
+    val derivedRoute: String = when (currentKey) {
+        is AnimeBrowseKey -> "browse"
+        is MangaBrowseKey -> "manga"
+        is AnimeLibraryKeyImpl -> "library"
+        is com.confused.anikuta.feature.mangabrowse.MangaLibraryKey -> "manga"
+        is AnimeSearchKey -> "search"
+        is MoreKey -> "more"
+        else -> currentTab
+    }
 
     // ROUND 148 (the device report): the scroll-reset-on-FORWARD-ONLY rule.
     // Every FORWARD entry (a push, a tab switch, the wizard handoff) lands
@@ -1777,7 +1798,11 @@ fun AppRoot() {
                     }
                 }
             }
+            // ROUND 212: the Library destination always shows the VIDEO
+            // slice (the screen forces it) — the manga slice lives behind
+            // the Manga destination below.
             is AnimeLibraryKeyImpl -> LibraryScreen(
+                forcedMode = "anime",
                 onNavigateToDetails = { entry ->
                     // D-140: Navigate based on the entry type.
                     // If it has an anilistId → open via AniList.
@@ -1845,6 +1870,31 @@ fun AppRoot() {
                     } else {
                         // Fallback: no valid navigation target. Log + ignore.
                         Logger.w("MainActivity") { "Library entry has no valid navigation target: ${entry.mainId}" }
+                    }
+                }
+            )
+            // ROUND 212: the Manga destination — the SHARED LibraryScreen
+            // forced to its manga slice (the manga library: saved entries,
+            // search, categories, counts — empty with the same chrome when
+            // nothing is bookmarked; never the browse shelves). Taps route
+            // manga rows to the manga details (the isManga branch above
+            // covers both library screens — the callback is shared code).
+            is com.confused.anikuta.feature.mangabrowse.MangaLibraryKey -> LibraryScreen(
+                forcedMode = "manga",
+                onNavigateToDetails = { entry ->
+                    if (entry.isManga && entry.sourceId != null && entry.animeUrl != null) {
+                        pushKey(
+                            com.confused.anikuta.feature.mangadetails.MangaDetailsKey(
+                                sourceId = entry.sourceId!!,
+                                mangaUrl = entry.animeUrl!!,
+                                title = entry.title,
+                                thumbnailUrl = entry.coverUrl,
+                                mainId = entry.mainId,
+                                transitionKey = libraryCoverKey(entry.coverUrl),
+                            )
+                        )
+                    } else {
+                        Logger.w("MainActivity") { "Manga library entry has no valid navigation target: ${entry.mainId}" }
                     }
                 }
             )
@@ -2544,7 +2594,9 @@ fun AppRoot() {
             // D-143: If library is in selection mode, replace the nav pills
             // with the selection action bar (Cancel / Category / Delete).
             val selectionContent: (@Composable () -> Unit)? = if (
-                librarySelectionMode.isSelectionMode && currentKey is AnimeLibraryKeyImpl
+                librarySelectionMode.isSelectionMode &&
+                (currentKey is AnimeLibraryKeyImpl ||
+                    currentKey is com.confused.anikuta.feature.mangabrowse.MangaLibraryKey)
             ) {
                 {
                     SelectionActionBar(
@@ -2558,7 +2610,9 @@ fun AppRoot() {
 
             AnikutaBottomNavBar(
                 items = effectiveNavItems,
-                currentRoute = currentTab,
+                // ROUND 212: the highlight derives from the screen+mode (the
+                // remembered tab only seeds cold-start restore).
+                currentRoute = derivedRoute,
                 onSelect = { route ->
                     currentTab = route
                     // D-267/D-282: persist for next cold start — ONLY Browse +
@@ -2583,9 +2637,13 @@ fun AppRoot() {
                     backstack.clear()
                     when (route) {
                         "browse" -> pushKey(AnimeBrowseKey)
+                        // ROUND 212: the Library destination is the VIDEO
+                        // library (the screen forces the video slice).
                         "library" -> pushKey(AnimeLibraryKeyImpl)
-                        // ROUND 211: the dedicated Manga destination.
-                        "manga" -> pushKey(com.confused.anikuta.feature.mangabrowse.MangaBrowseKey)
+                        // ROUND 212: the Manga destination is the MANGA
+                        // LIBRARY (the shared screen, manga slice) — not the
+                        // browse shelves (the v1.1.137 report).
+                        "manga" -> pushKey(com.confused.anikuta.feature.mangabrowse.MangaLibraryKey)
                         "search" -> pushKey(AnimeSearchKey())
                         "more" -> pushKey(MoreKey)
                     }
@@ -2598,30 +2656,16 @@ fun AppRoot() {
                 // form owns the mode); the switch stays IN-TAB (Library
                 // stays Library — the v1.1.136 jump-to-Home fix); the Manga
                 // destination is the Home-equivalent in manga mode.
+                // ROUND 212: the pill NEVER navigates — destinations force
+                // their own slices (Library=video, Manga=manga library), so
+                // a flip only re-slices Search/Home in place (no stack
+                // clear, no tab jump — the v1.1.137 report).
                 modeSwitchContent = if (mangaEnabledState && !isSeparatePresentation) {
                     {
                         com.confused.anikuta.feature.mangabrowse.ModeSwitchPill(
                             contentMode = contentModeState,
                             onSelect = { mode ->
                                 setContentMode(mode)
-                                backstack.clear()
-                                when {
-                                    mode == "manga" -> {
-                                        // The Manga destination when it exists;
-                                        // Home otherwise (Separate never shows
-                                        // this pill, so the fallback is belt-and-braces).
-                                        currentTab = if (mangaEnabledState) "manga" else "browse"
-                                        pushKey(MangaBrowseKey)
-                                    }
-                                    currentTab == "manga" -> {
-                                        currentTab = "browse"
-                                        pushKey(AnimeBrowseKey)
-                                    }
-                                    currentTab == "library" -> pushKey(AnimeLibraryKeyImpl)
-                                    currentTab == "search" -> pushKey(AnimeSearchKey())
-                                    currentTab == "more" -> pushKey(MoreKey)
-                                    else -> pushKey(AnimeBrowseKey)
-                                }
                             },
                         )
                     }
