@@ -7,6 +7,8 @@ import com.confused.anikuta.core.database.AnikutaDatabase
 import com.confused.anikuta.core.providerapi.SourcePage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -115,9 +117,9 @@ class ChapterDownloader(
         val lock = Any()
         val failed = java.util.concurrent.atomic.AtomicBoolean(false)
 
-        kotlinx.coroutines.coroutineScope {
+        coroutineScope {
             job.pages.mapIndexed { index, page ->
-                kotlinx.coroutines.async {
+                async {
                     permits.withPermit {
                         if (failed.get()) return@withPermit
                         val file = fetchPageWithRetry(job, page, scratch) { bytes ->
@@ -268,7 +270,7 @@ class ChapterDownloader(
 
         // The episode entry (videoUri carries the CBZ/folder URI; the scanner
         // + reader both resolve chapter payloads from it).
-        storage.upsertDownloadedEpisodeJson(
+        storage.upsertEpisodeInDataJson(
             contentDir,
             DownloadedEpisodeInfo(
                 episodeKey = job.chapterKey,
