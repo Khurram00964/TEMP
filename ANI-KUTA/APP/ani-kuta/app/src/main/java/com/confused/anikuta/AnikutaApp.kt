@@ -181,6 +181,7 @@ class AnikutaApp : com.lagradost.cloudstream3.CloudStreamApp(),
                 extensionModule,
                 com.confused.anikuta.data.mihon.mihonModule,  // ROUND 209 (Part B): the Mihon manga ecosystem
                 com.confused.anikuta.feature.mangadetails.di.mangaDetailsModule,  // ROUND 209 (Part D): the manga details VM
+                com.confused.anikuta.feature.mangaread.di.mangaReadModule,  // ROUND 209 (Part E): the manga reader VM
                 cloudstreamModule,  // Task 41: CloudStream extension system (doc 23)
                 csWatchModule,  // Task 52 (round 12): the CS watch screen (playback port)
                 playerModule,
@@ -332,6 +333,16 @@ class AnikutaApp : com.lagradost.cloudstream3.CloudStreamApp(),
             Logger.e("AnikutaApp", e) { "Failed to start the tracking watch-sync bridge" }
         }
 
+        // ROUND 209 (Part E): the read_progress twin starts the same way -
+        // reading progress relays to the trackers for TRACKED manga.
+        try {
+            org.koin.core.context.GlobalContext.get()
+                .get<com.confused.anikuta.core.trackeranilist.TrackingReadSyncBridge>()
+            Logger.i("AnikutaApp") { "Tracking read-sync bridge started" }
+        } catch (e: Exception) {
+            Logger.e("AnikutaApp", e) { "Failed to start the tracking read-sync bridge" }
+        }
+
         // ROUND 175 (F9.3): the CONNECTIVITY-TRIGGERED relay sweep — the
         // failed relays retry the moment the network returns (the round-174
         // device report: the marks synced only on the NEXT write). Throttled
@@ -340,7 +351,11 @@ class AnikutaApp : com.lagradost.cloudstream3.CloudStreamApp(),
             org.koin.core.context.GlobalContext.get()
                 .get<com.confused.anikuta.core.trackeranilist.TrackingWatchSyncBridge>()
         }.getOrNull()
-        if (trackingBridge != null) {
+        val trackingReadBridge = runCatching {
+            org.koin.core.context.GlobalContext.get()
+                .get<com.confused.anikuta.core.trackeranilist.TrackingReadSyncBridge>()
+        }.getOrNull()
+        if (trackingBridge != null || trackingReadBridge != null) {
             val connectivityManager = getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
                 as android.net.ConnectivityManager
             var lastSweepAt = 0L
@@ -350,7 +365,8 @@ class AnikutaApp : com.lagradost.cloudstream3.CloudStreamApp(),
                         val now = android.os.SystemClock.elapsedRealtime()
                         if (now - lastSweepAt > 30_000L) {
                             lastSweepAt = now
-                            trackingBridge.reconcileNow("network-available")
+                            trackingBridge?.reconcileNow("network-available")
+                            trackingReadBridge?.reconcileNow("network-available")
                         }
                     }
                 },

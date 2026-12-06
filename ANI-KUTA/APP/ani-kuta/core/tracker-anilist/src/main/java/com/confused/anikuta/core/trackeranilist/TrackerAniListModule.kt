@@ -31,4 +31,8 @@ val trackerAniListModule = module {
     // begins its collection; the version-agnostic eager-start pattern the
     // CloudStream source bridge uses).
     single { TrackingWatchSyncBridge(get(), get(), get(), get(named("trackers")), get()) }
+
+    // ROUND 209 (Part E): the read_progress twin — reading a chapter now
+    // reaches the tracker for TRACKED manga (same eager-start pattern).
+    single { TrackingReadSyncBridge(get(), get(), get(), get(named("trackers")), get()) }
 }

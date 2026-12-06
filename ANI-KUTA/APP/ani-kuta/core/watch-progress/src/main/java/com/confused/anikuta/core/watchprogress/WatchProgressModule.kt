@@ -22,6 +22,8 @@ val watchProgressModule = module {
         )
     }
     single<WatchPreferences> { DefaultWatchPreferences(get<PreferenceStore>()) }
+    // ROUND 209 (Part E): the reading-progress store (the manga twin).
+    single<ReadProgressStore> { SqlDelightReadProgressStore(database = get()) }
     // ROUND 137 (D-830): the per-day watch-session ledger writer — both player
     // stacks tick it at their save points; the Profile page reads its table.
     // FACTORY (not single): the recorder carries a per-caller delta baseline

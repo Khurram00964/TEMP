@@ -1794,7 +1794,10 @@ fun AppRoot() {
                 onOpenReader = { pushKey(it) },
             )
             // ROUND 209 (Part E placeholder until the reader lands).
-            is MangaReaderKey -> com.confused.anikuta.feature.mangaread.MangaReaderPlaceholder(currentKey)
+            is MangaReaderKey -> com.confused.anikuta.feature.mangaread.MangaReaderScreen(
+                readerKey = currentKey,
+                onBack = { pop() },
+            )
             is AnimeSearchKey -> SearchScreen(
                 // ROUND 168 (Phase E): the prefill flow (the home hand-off +
                 // the see-all's data-source pre-set land with their phases).
