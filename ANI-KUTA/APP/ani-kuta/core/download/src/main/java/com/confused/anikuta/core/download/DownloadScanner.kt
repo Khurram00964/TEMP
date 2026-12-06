@@ -858,7 +858,7 @@ class DownloadScanner(
     }
 
     // ── ROUND 209 (Part F): the chapter file shapes ──
-    private val CHAPTER_NAME_REGEX = Regex(" - C(\d+(?:\.\d+)?)(?:\.|$)")
+    private val CHAPTER_NAME_REGEX = Regex(""" - C(\d+(?:\.\d+)?)(?:\.|$)""")
 
     /** Extracts the chapter number from `<title> - C00012.cbz` / folder names. */
     private fun deriveChapterNumber(fileName: String): Float? {
