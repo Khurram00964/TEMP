@@ -952,7 +952,7 @@ class SearchViewModel(
             try {
                 val sources = provider.observeInstalledSources()
                     .let { flow -> flow.firstOrNullOnce() }
-                val first = sources.firstOrNull()
+                val first = sources?.firstOrNull()
                 if (first == null) {
                     if (isCurrent(gen)) _uiState.value = SearchUiState.ExtensionNotAvailable
                     return@launch
@@ -979,7 +979,7 @@ class SearchViewModel(
             try {
                 val sources = provider.observeInstalledSources()
                     .let { flow -> flow.firstOrNullOnce() }
-                val first = sources.firstOrNull()
+                val first = sources?.firstOrNull()
                 if (first == null) {
                     if (isCurrent(gen)) _uiState.value = SearchUiState.ExtensionNotAvailable
                     return@launch
