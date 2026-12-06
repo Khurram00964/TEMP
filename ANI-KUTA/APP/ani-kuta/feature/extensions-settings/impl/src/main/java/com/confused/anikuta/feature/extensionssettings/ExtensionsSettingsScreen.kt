@@ -164,6 +164,9 @@ fun ExtensionsSettingsScreen(
     onOpenRepoSettings: () -> Unit,
     onOpenExtensionDetail: (String) -> Unit = {},
     onOpenCloudstreamPluginDetail: (String) -> Unit = {},
+    // ROUND 211: the Mihon detail page (resolves across trusted/untrusted/
+    // errored/available like the CS plugin detail).
+    onOpenMihonDetail: (String) -> Unit = {},
     // Round 82 (D-576): the EXTENSION TESTING screen — the entry lives at the
     // very top of this section (the user's spec).
     onOpenExtensionTesting: () -> Unit = {},
@@ -442,6 +445,10 @@ fun ExtensionsSettingsScreen(
         // when the results land.
         extensionManager.checkForUpdates(force = true)
         csManager.checkForUpdates(force = true)
+        // ROUND 211: without this the Mihon Available section never fetched
+        // (aniyomi/CS auto-checked here; the Mihon twin was missing — the
+        // v1.1.136 "available ones were not shown" device report).
+        mihonManager.checkForUpdates(force = true)
     }
 
     // Force a fresh check whenever the repo set changes.
@@ -455,6 +462,14 @@ fun ExtensionsSettingsScreen(
     LaunchedEffect(csRepos.size) {
         if (csRepos.isNotEmpty()) {
             csManager.checkForUpdates(force = true)
+        }
+    }
+
+    // ROUND 211: same refresh for Mihon repos — adding one populates the
+    // Available section without leaving/re-entering the page.
+    LaunchedEffect(mihonRepos.size) {
+        if (mihonRepos.isNotEmpty()) {
+            mihonManager.checkForUpdates(force = true)
         }
     }
 
@@ -888,6 +903,7 @@ fun ExtensionsSettingsScreen(
 
             if (showMihonTab) {
                 MihonExtensionsSection(
+                    onOpenDetail = onOpenMihonDetail,
                     mihonManager = mihonManager,
                     mihonRepoRepository = mihonRepoRepository,
                     searchQuery = searchQuery,

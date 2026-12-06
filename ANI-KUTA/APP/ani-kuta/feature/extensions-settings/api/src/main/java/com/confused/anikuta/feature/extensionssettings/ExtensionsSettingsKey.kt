@@ -48,6 +48,14 @@ object AutoLinkSettingsKey : NavKey
 data class ExtensionDetailKey(val pkgName: String) : NavKey
 
 /**
+ * ROUND 211: NavKey for the Mihon extension detail screen — the manga twin
+ * of [ExtensionDetailKey]. Identified by pkgName; the screen resolves the
+ * extension across trusted/untrusted/errored/available.
+ */
+@Serializable
+data class MihonDetailKey(val pkgName: String) : NavKey
+
+/**
  * Phase 4: NavKey for the Source Preferences screen.
  * Renders the extension's own settings via PreferenceFragmentCompat.
  * (Placeholder for now — the full PreferenceFragmentCompat integration is pending.)

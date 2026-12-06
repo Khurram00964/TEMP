@@ -109,6 +109,7 @@ import com.confused.anikuta.feature.download.DownloadSettingsScreen
 import com.confused.anikuta.feature.extensionssettings.ExtensionsSettingsKey
 import com.confused.anikuta.feature.extensionssettings.CloudstreamPluginDetailKey
 import com.confused.anikuta.feature.extensionssettings.ExtensionDetailKey
+import com.confused.anikuta.feature.extensionssettings.MihonDetailKey
 import com.confused.anikuta.feature.extensionssettings.SourcePreferencesKey
 import com.confused.anikuta.feature.extensionssettings.ExtensionsSettingsScreen
 import com.confused.anikuta.feature.extensionssettings.ExtensionDetailScreen
@@ -662,6 +663,7 @@ private val allowedUpdateSheetKeys = setOf(
     ExtensionRepoSettingsKey::class,
     AutoLinkSettingsKey::class,
     ExtensionDetailKey::class,
+    MihonDetailKey::class,
     SourcePreferencesKey::class,
     AppearanceKey::class,
     AppIconKey::class,
@@ -2142,6 +2144,11 @@ fun AppRoot() {
                 internalName = currentKey.internalName,
                 onBack = pop,
             )
+            // ROUND 211: the Mihon extension detail page (the manga twin).
+            is MihonDetailKey -> com.confused.anikuta.feature.extensionssettings.MihonDetailScreen(
+                pkgName = currentKey.pkgName,
+                onBack = pop,
+            )
             // D-220: Trackers page.
             is TrackersKey -> com.confused.anikuta.settings.TrackersScreen(
                 onBack = pop,
@@ -2236,6 +2243,7 @@ fun AppRoot() {
                 onBack = pop,
                 onOpenRepoSettings = { pushKey(ExtensionRepoSettingsKey) },
                 onOpenExtensionDetail = { pushKey(ExtensionDetailKey(it)) },
+                onOpenMihonDetail = { pushKey(MihonDetailKey(it)) },
                 // CloudStream V2: the CS plugin detail page (trust/uninstall/retry hub).
                 onOpenCloudstreamPluginDetail = { pushKey(CloudstreamPluginDetailKey(it)) },
                 // Round 82 (D-576): the extension TESTING suite entry.

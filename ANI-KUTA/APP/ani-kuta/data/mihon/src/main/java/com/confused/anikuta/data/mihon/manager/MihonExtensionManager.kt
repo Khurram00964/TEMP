@@ -166,16 +166,33 @@ class MihonExtensionManager(
         }
     }
 
+    /**
+     * Fetch failures of the last [findAvailableExtensions] sweep, keyed by
+     * repo base URL — so a repo that cannot be read shows its reason in the
+     * Available section instead of an indistinguishable empty list
+     * (ROUND 211: "nothing fails silently").
+     */
+    private val _repoFetchErrors = MutableStateFlow<Map<String, String>>(emptyMap())
+    val repoFetchErrors: StateFlow<Map<String, String>> = _repoFetchErrors.asStateFlow()
+
     /** Fetch available extensions from all configured repos; register store keys. */
     suspend fun findAvailableExtensions() {
         Logger.i(TAG) { "Finding available Mihon extensions..." }
         val all = mutableListOf<MihonExtension.Available>()
+        val errors = mutableMapOf<String, String>()
         for (repo in repoRepository.getAll()) {
             val fetched = runCatching { repoApi.fetchExtensions(repo) }
                 .getOrElse { e ->
                     Logger.e(TAG, e) { "Failed to fetch from ${repo.baseUrl}" }
+                    errors[repo.baseUrl] = "Couldn't reach the repository (${e.javaClass.simpleName})"
                     null
-                } ?: continue
+                }
+            if (fetched == null) {
+                if (repo.baseUrl !in errors) {
+                    errors[repo.baseUrl] = "Couldn't read the repository index"
+                }
+                continue
+            }
             // The store signing key is what makes this repo's installs
             // load without a per-package prompt (Part B trust tier 1).
             if (fetched.signingKey.isNotBlank()) {
@@ -185,6 +202,7 @@ class MihonExtensionManager(
         }
         val deduped = all.distinctBy { it.pkgName }
         _availableExtensions.value = deduped
+        _repoFetchErrors.value = errors
         updateInstalledStatuses()
         Logger.i(TAG) { "Found ${deduped.size} available Mihon extensions" }
     }

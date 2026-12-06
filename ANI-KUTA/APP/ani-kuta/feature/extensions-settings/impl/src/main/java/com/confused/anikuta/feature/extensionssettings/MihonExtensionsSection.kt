@@ -79,6 +79,9 @@ import org.koin.compose.koinInject
  */
 @Composable
 internal fun MihonExtensionsSection(
+    // ROUND 211: row taps open the detail page (the section previously
+    // declared onSurfaceClick but never passed a handler — taps were dead).
+    onOpenDetail: (String) -> Unit = {},
     mihonManager: MihonExtensionManager = koinInject(),
     mihonRepoRepository: MihonRepoRepository = koinInject(),
     searchQuery: String = "",
@@ -93,6 +96,8 @@ internal fun MihonExtensionsSection(
     val installStates by mihonManager.installStates.collectAsState()
     val updateCheckState by mihonManager.updateCheckState.collectAsState()
     val mihonRepos by mihonRepoRepository.repos.collectAsState()
+    // ROUND 211: per-repo fetch failures (shown in the Available section).
+    val repoFetchErrors by mihonManager.repoFetchErrors.collectAsState()
 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -277,6 +282,7 @@ internal fun MihonExtensionsSection(
                         selectionMode = selectionMode,
                         selected = installedKeyOf(ext.pkgName) in selectedKeys,
                         onToggleSelected = { toggleSelected(installedKeyOf(ext.pkgName)) },
+                        onSurfaceClick = { onOpenDetail(ext.pkgName) },
                         forcedExit = ext.pkgName in exitingNames,
                         onUpdate = if (ext.hasUpdate) {
                             {
@@ -310,6 +316,7 @@ internal fun MihonExtensionsSection(
                             selectionMode = selectionMode,
                             selected = erroredKeyOf(ext.pkgName) in selectedKeys,
                             onToggleSelected = { toggleSelected(erroredKeyOf(ext.pkgName)) },
+                            onSurfaceClick = { onOpenDetail(ext.pkgName) },
                             forcedExit = ext.pkgName in exitingNames,
                             onRetry = { mihonManager.retryExtension(ext) },
                             onUninstall = { mihonManager.uninstallExtension(ext) },
@@ -333,6 +340,7 @@ internal fun MihonExtensionsSection(
                             selectionMode = selectionMode,
                             selected = untrustedKeyOf(ext.pkgName) in selectedKeys,
                             onToggleSelected = { toggleSelected(untrustedKeyOf(ext.pkgName)) },
+                            onSurfaceClick = { onOpenDetail(ext.pkgName) },
                             forcedExit = ext.pkgName in exitingNames,
                             onTrust = { mihonManager.trustExtension(ext) },
                             onUninstall = { mihonManager.uninstallExtension(ext) },
@@ -354,7 +362,16 @@ internal fun MihonExtensionsSection(
                         ) { CircularProgressIndicator(color = MaterialTheme.colorScheme.primary) }
                     }
                     filteredAvailable.isEmpty() -> item(key = "mihon-available-empty", contentType = "mihonSectionBody") {
-                        EmptySectionBody("No manga extensions found in your repositories.")
+                        // ROUND 211: a repo that failed to fetch says so (naming
+                        // the repo + the reason) instead of a bare empty list.
+                        if (repoFetchErrors.isNotEmpty()) {
+                            val firstError = repoFetchErrors.entries.first()
+                            val repoName = mihonRepos.firstOrNull { it.baseUrl == firstError.key }
+                                ?.let { it.name.ifEmpty { it.baseUrl } } ?: firstError.key
+                            EmptySectionBody("$repoName — ${firstError.value}. Check the repository in Extensions settings.")
+                        } else {
+                            EmptySectionBody("No manga extensions found in your repositories.")
+                        }
                     }
                     else -> items(
                         filteredAvailable,
@@ -369,6 +386,7 @@ internal fun MihonExtensionsSection(
                             selectionMode = selectionMode,
                             selected = availableKeyOf(ext.pkgName) in selectedKeys,
                             onToggleSelected = { toggleSelected(availableKeyOf(ext.pkgName)) },
+                            onSurfaceClick = { onOpenDetail(ext.pkgName) },
                             onInstall = {
                                 scope.launch { mihonManager.installExtension(ext).collect { } }
                             },
