@@ -350,6 +350,9 @@ class SearchViewModel(
         MAL_DEFAULTS,
         // ROUND 209 (Part C): the manga facade pages (mode=manga).
         MANGA_SEARCH,
+        // ROUND 212: the manga metadata pages (AniList type:MANGA / MAL /manga).
+        ANILIST_MANGA_SEARCH,
+        MAL_MANGA_SEARCH,
         NONE,
     }
 
@@ -862,8 +865,15 @@ class SearchViewModel(
 
     private fun search(q: String) {
         // ROUND 209 (Part C): the manga mode routes through the Mihon facade.
+        // ROUND 212: the metadata kinds (AniList/MAL picked in the manga
+        // picker) run the metadata search instead — extension browsing
+        // stays the default manga behaviour.
         if (_contentMode.value == "manga") {
-            searchManga(q)
+            if (_dataSource.value == DataSourceKind.ANILIST || _dataSource.value == DataSourceKind.MAL) {
+                searchDataSource(q)
+            } else {
+                searchManga(q)
+            }
             return
         }
         if (_source.value == SearchSource.EXTENSION) {
@@ -1008,9 +1018,17 @@ class SearchViewModel(
         if (showingDefaults) return
         // ROUND 209 (Part C): in manga mode the defaults are the first
         // enabled Mihon source's popular page.
+        // ROUND 212: the metadata kinds (AniList/MAL picked) show their
+        // manga defaults instead (popular manga) — never the video feeds.
         if (_contentMode.value == "manga") {
-            loadMangaDefaults()
-            return
+            when (_dataSource.value) {
+                DataSourceKind.ANILIST -> { loadMangaMetadataDefaults(isAniList = true); return }
+                DataSourceKind.MAL -> { loadMangaMetadataDefaults(isAniList = false); return }
+                else -> {
+                    loadMangaDefaults()
+                    return
+                }
+            }
         }
         defaultsJob = if (_source.value == SearchSource.ANILIST) {
             when (_dataSource.value) {
@@ -1056,6 +1074,45 @@ class SearchViewModel(
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 Logger.e(TAG, e) { "Manga defaults failed: ${e.message}" }
                 if (isCurrent(gen)) _uiState.value = SearchUiState.Error
+            }
+        }
+    }
+
+    /**
+     * ROUND 212: the manga METADATA defaults (blank query, AniList/MAL
+     * picked) — popular manga as DataSourceResults (tap → the Mihon
+     * hand-off). No cache layer (the video defaults' cache is video-keyed);
+     * failures land on Error with the surfaced reason.
+     */
+    private fun loadMangaMetadataDefaults(isAniList: Boolean) {
+        showingDefaults = true
+        val gen = beginRequest()
+        _uiState.value = SearchUiState.Loading
+        defaultsJob = viewModelScope.launch {
+            try {
+                val results = if (isAniList) {
+                    anilistApi.searchManga("", page = 1, perPage = 20).map { it.toDataSourceResult() }
+                } else {
+                    malTracker.searchMangaWithMeta("", limit = 20, offset = 0).map { it.toDataSourceResult() }
+                }
+                if (_query.value.isNotBlank()) return@launch
+                if (!isCurrent(gen)) return@launch
+                pagingMode = if (isAniList) PagingMode.ANILIST_MANGA_SEARCH else PagingMode.MAL_MANGA_SEARCH
+                lastLoadedPage = 1
+                _uiState.value = if (results.isEmpty()) {
+                    SearchUiState.Empty
+                } else {
+                    SearchUiState.DataSourceSuccess(
+                        results = results,
+                        hasMore = results.size >= 20,
+                        loadingMore = false,
+                    )
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Logger.e(TAG, e) { "Manga metadata defaults failed: ${e.message}" }
+                setRefreshNotice(e)
+                if (_query.value.isBlank() && isCurrent(gen)) _uiState.value = SearchUiState.Error
             }
         }
     }
@@ -1161,6 +1218,11 @@ class SearchViewModel(
                 // the list complete — no silent stop).
                 val isTmdb = _dataSource.value == DataSourceKind.TMDB
                 val isMal = _dataSource.value == DataSourceKind.MAL
+                // ROUND 212: in manga mode the metadata search must return
+                // MANGA rows (AniList type:MANGA / MAL /manga) — the picker
+                // offers exactly those two; the video sources never reach
+                // here in manga mode (the mode routes first in search()).
+                val inMangaMode = _contentMode.value == "manga"
                 val results = when (_dataSource.value) {
                     DataSourceKind.TMDB -> {
                         if (!tmdbPreferences.enabled) emptyList()
@@ -1173,16 +1235,35 @@ class SearchViewModel(
                     // ROUND 168 (Phase E): the tracker-backed sources (the
                     // MAL search is app-auth, the Simkl search is client-id
                     // auth).
+                    // ROUND 212: MAL manga rides the /manga endpoint.
                     DataSourceKind.MAL ->
-                        malTracker.searchWithMeta(q, limit = 20, offset = (page - 1) * 20)
-                            .map { it.toDataSourceResult() }
+                        if (inMangaMode) {
+                            malTracker.searchMangaWithMeta(q, limit = 20, offset = (page - 1) * 20)
+                                .map { it.toDataSourceResult() }
+                        } else {
+                            malTracker.searchWithMeta(q, limit = 20, offset = (page - 1) * 20)
+                                .map { it.toDataSourceResult() }
+                        }
                     DataSourceKind.SIMKL ->
                         simklTracker.searchItems(q).mapNotNull { it.toDataSourceResult() }
-                    DataSourceKind.ANILIST -> emptyList() // unreachable
+                    // ROUND 212: AniList manga (type: MANGA) — reachable in
+                    // manga mode (the search() gate routes manga-mode
+                    // queries through here for the metadata kinds).
+                    DataSourceKind.ANILIST ->
+                        if (inMangaMode) {
+                            anilistApi.searchManga(q, page = page, perPage = 20)
+                                .map { it.toDataSourceResult() }
+                        } else emptyList()
                 }
                 if (_query.value.isBlank()) return@launch
                 if (!isCurrent(gen)) return@launch
+                // ROUND 212: the manga metadata kinds page through their own
+                // modes (the load-more branches below).
+                val isAniListManga = inMangaMode && _dataSource.value == DataSourceKind.ANILIST
+                val isMalManga = inMangaMode && isMal
                 pagingMode = when {
+                    isAniListManga -> PagingMode.ANILIST_MANGA_SEARCH
+                    isMalManga -> PagingMode.MAL_MANGA_SEARCH
                     isTmdb -> PagingMode.TMDB_SEARCH
                     isMal -> PagingMode.MAL_SEARCH
                     else -> PagingMode.NONE
@@ -1194,7 +1275,8 @@ class SearchViewModel(
                     val previous = (uiState.value as? SearchUiState.DataSourceSuccess)?.results.orEmpty()
                     SearchUiState.DataSourceSuccess(
                         results = if (page == 1) results else previous + results,
-                        hasMore = (isTmdb || isMal) && results.size >= 20,
+                        // ROUND 212: the manga metadata kinds page too.
+                        hasMore = (isTmdb || isMal || isAniListManga || isMalManga) && results.size >= 20,
                         loadingMore = false,
                     )
                 }
@@ -1663,6 +1745,17 @@ class SearchViewModel(
         _source.value = SearchSource.EXTENSION
         preferenceStore.putString(KEY_SEARCH_SOURCE, SOURCE_EXTENSION)
         onSelectCloudstreamSource(providerName)
+    }
+
+    /**
+     * ROUND 212: the manga twin of [findInCloudstream] — a metadata result
+     * (AniList/MAL manga) becomes the picked Mihon source's live search.
+     * Used by the results tap's hand-off (the screen opens the picker with
+     * a pending title; the pick lands here).
+     */
+    fun findInManga(title: String, sourceId: String) {
+        _query.value = title
+        onSelectMangaSource(sourceId)
     }
 
     /**
@@ -2518,6 +2611,22 @@ class SearchViewModel(
                         appendDataSource(more, nextPage, hasMore = more.size >= 20)
                     }
 
+                    // ROUND 212: the manga metadata pages.
+                    PagingMode.ANILIST_MANGA_SEARCH -> {
+                        val more = anilistApi.searchManga(_query.value, page = nextPage, perPage = 20)
+                            .map { it.toDataSourceResult() }
+                        appendDataSource(more, nextPage, hasMore = more.size >= 20)
+                    }
+
+                    PagingMode.MAL_MANGA_SEARCH -> {
+                        val more = malTracker.searchMangaWithMeta(
+                            _query.value,
+                            limit = 20,
+                            offset = (nextPage - 1) * 20,
+                        ).map { it.toDataSourceResult() }
+                        appendDataSource(more, nextPage, hasMore = more.size >= 20)
+                    }
+
                     PagingMode.TMDB_TRENDING -> {
                         val more = tmdbApi.trending(nextPage).map { it.toDataSourceResult() }
                         appendDataSource(more, nextPage, hasMore = more.size >= 20)
@@ -3193,6 +3302,32 @@ private fun com.confused.anikuta.core.trackermal.MalAnime.toDataSourceResult(): 
         title = title.orEmpty(),
         posterUrl = main_picture?.large ?: main_picture?.medium,
         year = null,
+        rating = mean?.toDouble(),
+        overview = null,
+    )
+
+// ROUND 212: the manga metadata mappers (AniList type:MANGA + MAL /manga) —
+// mediaType "manga" marks them for the screen's hand-off (→ Mihon search).
+private fun com.confused.anikuta.core.anilist.model.AniListAnime.toDataSourceResult(): DataSourceResult =
+    DataSourceResult(
+        source = DataSourceKind.ANILIST,
+        remoteId = id,
+        mediaType = "manga",
+        title = displayName,
+        posterUrl = coverUrl,
+        year = seasonYear,
+        rating = averageScore?.toDouble(),
+        overview = description,
+    )
+
+private fun com.confused.anikuta.core.trackermal.MalManga.toDataSourceResult(): DataSourceResult =
+    DataSourceResult(
+        source = DataSourceKind.MAL,
+        remoteId = id,
+        mediaType = "manga",
+        title = title.orEmpty(),
+        posterUrl = main_picture?.large ?: main_picture?.medium,
+        year = start_date?.take(4)?.toIntOrNull(),
         rating = mean?.toDouble(),
         overview = null,
     )

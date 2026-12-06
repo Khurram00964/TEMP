@@ -152,6 +152,24 @@ class MalApi(
     }
 
     /**
+     * ROUND 212: GET /manga?q=… — the MANGA twin of [searchAnime] (the
+     * /manga endpoint carries num_chapters instead of num_episodes; the
+     * node DTO shares the shape, with the chapter count mapped onto
+     * num_episodes by the tracker layer — search-only, app-auth).
+     */
+    fun searchManga(query: String, limit: Int = 10, offset: Int = 0): List<MalManga> {
+        val fields = "id,title,main_picture,num_chapters,mean,start_date"
+        val q = java.net.URLEncoder.encode(query, "UTF-8")
+        val offsetPart = if (offset > 0) "&offset=$offset" else ""
+        val raw = getStrict("/manga", "q=$q&limit=$limit$offsetPart&fields=$fields", null)
+        return try {
+            json.decodeFromString(MalMangaSearchResponse.serializer(), raw).data.map { it.node }
+        } catch (e: Exception) {
+            throw MalRequestException("MAL manga search parse failed: ${e.message}")
+        }
+    }
+
+    /**
      * GET /anime/ranking?ranking_type=bypopularity — the blank-query default
      * (the search source's grid fill). App-auth (no user token).
      */

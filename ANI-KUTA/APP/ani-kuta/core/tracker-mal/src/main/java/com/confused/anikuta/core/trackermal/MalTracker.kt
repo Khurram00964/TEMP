@@ -161,6 +161,15 @@ class MalTracker(
         }
 
     /**
+     * ROUND 212: the MANGA search (the /manga endpoint) — the search
+     * page's manga data-source. App-auth (no user token needed).
+     */
+    suspend fun searchMangaWithMeta(query: String, limit: Int = 10, offset: Int = 0): List<MalManga> =
+        withContext(Dispatchers.IO) {
+            api.searchManga(query, limit, offset)
+        }
+
+    /**
      * ROUND 168 (Phase E): the popularity ranking (the search source's
      * blank-query default). App-auth — works unlinked.
      */

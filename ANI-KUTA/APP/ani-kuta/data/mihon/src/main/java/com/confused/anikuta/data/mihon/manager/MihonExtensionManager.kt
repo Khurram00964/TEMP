@@ -175,11 +175,20 @@ class MihonExtensionManager(
     private val _repoFetchErrors = MutableStateFlow<Map<String, String>>(emptyMap())
     val repoFetchErrors: StateFlow<Map<String, String>> = _repoFetchErrors.asStateFlow()
 
+    /**
+     * ROUND 212: entries dropped by the lib 1.4/1.6 gate in the last sweep
+     * (the section renders the count — "not showing me all of them" must
+     * never diverge silently again).
+     */
+    private val _unsupportedLibCount = MutableStateFlow(0)
+    val unsupportedLibCount: StateFlow<Int> = _unsupportedLibCount.asStateFlow()
+
     /** Fetch available extensions from all configured repos; register store keys. */
     suspend fun findAvailableExtensions() {
         Logger.i(TAG) { "Finding available Mihon extensions..." }
         val all = mutableListOf<MihonExtension.Available>()
         val errors = mutableMapOf<String, String>()
+        var unsupportedTotal = 0
         for (repo in repoRepository.getAll()) {
             val fetched = runCatching { repoApi.fetchExtensions(repo) }
                 .getOrElse { e ->
@@ -198,13 +207,15 @@ class MihonExtensionManager(
             if (fetched.signingKey.isNotBlank()) {
                 trustService.registerStoreSigningKey(repo.baseUrl, fetched.signingKey)
             }
+            unsupportedTotal += fetched.unsupportedLibCount
             all += fetched.entries
         }
         val deduped = all.distinctBy { it.pkgName }
         _availableExtensions.value = deduped
         _repoFetchErrors.value = errors
+        _unsupportedLibCount.value = unsupportedTotal
         updateInstalledStatuses()
-        Logger.i(TAG) { "Found ${deduped.size} available Mihon extensions" }
+        Logger.i(TAG) { "Found ${deduped.size} available Mihon extensions ($unsupportedTotal skipped: unsupported lib)" }
     }
 
     private fun updateInstalledStatuses() {

@@ -43,11 +43,14 @@ class MihonRepoApi(
         private const val TAG = "Anikuta:Data:Mihon:RepoApi"
     }
 
-    /** One fetched index: the entries + the repo's store signing key ("" if none). */
+    /** One fetched index: the entries + the repo's store signing key ("" if none).
+     *  ROUND 212: [unsupportedLibCount] counts entries dropped by the
+     *  lib 1.4/1.6 gate (surfaced in the Available section — never silent). */
     data class FetchedIndex(
         val entries: List<MihonExtension.Available>,
         val signingKey: String,
         val storeName: String,
+        val unsupportedLibCount: Int = 0,
     )
 
     /**
@@ -115,11 +118,16 @@ class MihonRepoApi(
             Logger.d(TAG) { "legacy parse declined for $baseUrl: ${e.message}" }
             return null
         }
+        var unsupported = 0
         val available = entries.mapNotNull { entry ->
             // Only 1.4/1.6 are loadable (upstream's exact-equality gate) —
-            // anything else is listed nowhere rather than installed-then-dead.
+            // anything else is listed nowhere rather than installed-then-dead,
+            // but COUNTED now (ROUND 212: the drop was silent).
             val lib = MihonExtension.parseLibVersion(entry.version)
-            if (lib !in MihonExtension.SUPPORTED_LIB_VERSIONS) return@mapNotNull null
+            if (lib !in MihonExtension.SUPPORTED_LIB_VERSIONS) {
+                unsupported++
+                return@mapNotNull null
+            }
             MihonExtension.Available(
                 name = entry.name,
                 pkgName = entry.pkg,
@@ -141,7 +149,7 @@ class MihonRepoApi(
                 repoUrl = baseUrl,
             )
         }
-        return FetchedIndex(available, signingKey = "", storeName = "")
+        return FetchedIndex(available, signingKey = "", storeName = "", unsupportedLibCount = unsupported)
     }
 
     // ── Modern protobuf ────────────────────────────────────────────────────
@@ -170,9 +178,13 @@ class MihonRepoApi(
             Logger.d(TAG) { "modern pb extension-list parse declined for $baseUrl: ${e.message}" }
             return null
         }
+        var unsupported = 0
         val available = extensionList.extensions.mapNotNull { ext ->
             val lib = ext.extensionLib?.trim().orEmpty()
-            if (lib !in MihonExtension.SUPPORTED_LIB_VERSIONS) return@mapNotNull null
+            if (lib !in MihonExtension.SUPPORTED_LIB_VERSIONS) {
+                unsupported++
+                return@mapNotNull null
+            }
             MihonExtension.Available(
                 name = ext.name.orEmpty(),
                 pkgName = ext.packageName.orEmpty(),
@@ -203,6 +215,7 @@ class MihonRepoApi(
             entries = available,
             signingKey = store.signingKey.orEmpty(),
             storeName = store.name.orEmpty(),
+            unsupportedLibCount = unsupported,
         )
     }
 

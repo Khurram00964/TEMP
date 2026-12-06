@@ -102,6 +102,28 @@ data class MalSearchRow(
     val node: MalAnime,
 )
 
+// ── ROUND 212: the /manga node (num_chapters instead of num_episodes) ──
+
+@Serializable
+data class MalManga(
+    val id: Int,
+    val title: String? = null,
+    val main_picture: MalMainPicture? = null,
+    val num_chapters: Int? = null,
+    val mean: Float? = null,
+    val start_date: String? = null,
+)
+
+@Serializable
+data class MalMangaSearchResponse(
+    val data: List<MalMangaSearchRow> = emptyList(),
+)
+
+@Serializable
+data class MalMangaSearchRow(
+    val node: MalManga,
+)
+
 // ── ROUND 179 (THE POPULATE): the /users/@me/animelist shape ──
 // The animelist endpoint names the list state `list_status` while the
 // per-anime endpoint (animeWithListStatus) uses `my_list_status` — a shared

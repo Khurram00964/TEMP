@@ -59,6 +59,8 @@ fun DataSourcePickerSheet(
     // ROUND 211: the manga mode — only AniList serves manga metadata today
     // (the TMDB/TVmaze/MAL/Simkl rows carry video); the sheet shows the
     // AniList row alone, labelled "Manga".
+    // ROUND 212: MAL joins too (its /manga endpoint) — the v1.1.137 report
+    // flagged the missing MyAnimeList row as a downfall.
     mangaMode: Boolean = false,
     // ROUND 184 (CHUNK 2): the SETTINGS toggles — the disabled sources'
     // ids (the user picks which data sources exist for them at all). The
@@ -99,9 +101,12 @@ fun DataSourcePickerSheet(
                 // ROUND 211: in manga mode only the AniList row renders
                 // (labelled "Manga") — the video sources can never serve
                 // manga metadata (the v1.1.136 report showed them all).
+                // ROUND 212: MAL joins (its /manga endpoint) — the v1.1.137
+                // report: "no option for my anime list, which was a downfall".
                 val pickerRows = if (mangaMode) {
                     listOf(
                         DataSourceRow(DataSourceKind.ANILIST, "AniList", "Manga", Icons.Filled.Search, androidx.compose.ui.graphics.Color(0xFF02A9FF), enabled = DataSourceKind.ANILIST.id !in userDisabled, logoRes = com.confused.anikuta.feature.animesearch.R.drawable.ic_source_anilist),
+                        DataSourceRow(DataSourceKind.MAL, "MyAnimeList", "Manga", Icons.Filled.Search, androidx.compose.ui.graphics.Color(0xFF2E51A2), enabled = DataSourceKind.MAL.id !in userDisabled, logoRes = com.confused.anikuta.feature.animesearch.R.drawable.ic_source_mal),
                     )
                 } else listOf(
                     // (the video rows — unchanged)

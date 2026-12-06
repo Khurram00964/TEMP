@@ -654,6 +654,14 @@ fun SearchScreen(
                         results = state.results,
                         gridState = gridState,
                         onResultTap = { result ->
+                            // ROUND 212: manga metadata results hand off to a
+                            // Mihon source search (metadata carries no chapters)
+                            // — the video details route below stays for TMDB/
+                            // TVmaze/MAL-anime/Simkl.
+                            if (result.mediaType == "manga") {
+                                handOffResult = result
+                                return@DataSourceResultsGrid
+                            }
                             // ROUND 169 (the device order): the tap opens the
                             // DETAILS PAGE of the tapped source.
                             // ROUND 170 (THE DETAILS UNIFICATION): the tap
@@ -841,6 +849,9 @@ fun SearchScreen(
     // a data-source result carries no streams — the user picks a CloudStream
     // provider from the EXISTING extension sheet and the title becomes that
     // provider's live search (findInCloudstream on the onSelectCs intercept).
+    // ROUND 212: in manga mode the same hand-off picks a MIHON source
+    // (findInManga on the onSelectManga intercept) with manga copy.
+    val isMangaHandOff = handOffResult?.mediaType == "manga"
     handOffResult?.let { result ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { handOffResult = null },
@@ -853,8 +864,13 @@ fun SearchScreen(
             },
             text = {
                 Text(
-                    "Data sources carry no streams. Pick a CloudStream provider — " +
-                        "the title becomes that provider's search.",
+                    if (isMangaHandOff) {
+                        "Data sources carry no chapters. Pick a Mihon manga source — " +
+                            "the title becomes that source's search."
+                    } else {
+                        "Data sources carry no streams. Pick a CloudStream provider — " +
+                            "the title becomes that provider's search."
+                    },
                     fontFamily = RobotoFamily,
                     fontSize = 14.sp,
                 )
@@ -919,8 +935,17 @@ fun SearchScreen(
             mangaSources = mangaSources,
             selectedMangaSourceId = selectedMangaSourceId,
             onSelectManga = { id ->
-                viewModel.onSelectMangaSource(id)
-                showSourcePicker = false
+                // ROUND 212: a pending metadata hand-off routes the pick
+                // into the Mihon live search (the manga twin).
+                val pending = pendingHandOffTitle
+                if (pending != null) {
+                    pendingHandOffTitle = null
+                    showSourcePicker = false
+                    viewModel.findInManga(pending, id)
+                } else {
+                    viewModel.onSelectMangaSource(id)
+                    showSourcePicker = false
+                }
             },
         )
     }

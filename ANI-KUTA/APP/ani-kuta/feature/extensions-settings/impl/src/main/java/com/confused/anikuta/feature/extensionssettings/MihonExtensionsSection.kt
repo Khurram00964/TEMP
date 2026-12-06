@@ -98,6 +98,8 @@ internal fun MihonExtensionsSection(
     val mihonRepos by mihonRepoRepository.repos.collectAsState()
     // ROUND 211: per-repo fetch failures (shown in the Available section).
     val repoFetchErrors by mihonManager.repoFetchErrors.collectAsState()
+    // ROUND 212: the unsupported-lib skip count (the honesty note).
+    val unsupportedLibCount by mihonManager.unsupportedLibCount.collectAsState()
 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -191,6 +193,14 @@ internal fun MihonExtensionsSection(
                     (langFilter == null || it.lang == langFilter)
             }
             .sortedBy { it.name.lowercase() }
+    }
+
+    // ROUND 212: the honesty counts — rows the current filters hide (NSFW
+    // tri-state + language/search) and rows the lib gate skipped at parse.
+    // Rendered as notes so "not all of them" explains itself (the v1.1.137
+    // report) instead of reading as broken.
+    val nsfwHiddenCount = remember(available, nsfwMode, visibleRepoUrls) {
+        available.count { it.repoUrl in visibleRepoUrls && !nsfwMode.passes(isNsfw(it)) }
     }
 
     fun installedKeyOf(pkg: String) = "mihon-installed-$pkg"
@@ -364,20 +374,53 @@ internal fun MihonExtensionsSection(
                     filteredAvailable.isEmpty() -> item(key = "mihon-available-empty", contentType = "mihonSectionBody") {
                         // ROUND 211: a repo that failed to fetch says so (naming
                         // the repo + the reason) instead of a bare empty list.
+                        // ROUND 212: the filtered/unsupported reasons append —
+                        // the empty state explains WHY (NSFW filter hiding
+                        // rows, lib gate skips) instead of reading as broken.
+                        val hiddenNotes = buildString {
+                            if (nsfwHiddenCount > 0) {
+                                append("$nsfwHiddenCount hidden by the NSFW filter (tap the filter pill to show). ")
+                            }
+                            if (unsupportedLibCount > 0) {
+                                append("$unsupportedLibCount skipped (only lib 1.4/1.6 extensions can load).")
+                            }
+                        }.trim()
                         if (repoFetchErrors.isNotEmpty()) {
                             val firstError = repoFetchErrors.entries.first()
                             val repoName = mihonRepos.firstOrNull { it.baseUrl == firstError.key }
                                 ?.let { it.name.ifEmpty { it.baseUrl } } ?: firstError.key
-                            EmptySectionBody("$repoName — ${firstError.value}. Check the repository in Extensions settings.")
+                            EmptySectionBody(
+                                "$repoName — ${firstError.value}. Check the repository in Extensions settings." +
+                                    if (hiddenNotes.isNotEmpty()) " $hiddenNotes" else ""
+                            )
                         } else {
-                            EmptySectionBody("No manga extensions found in your repositories.")
+                            EmptySectionBody(
+                                "No manga extensions found in your repositories." +
+                                    if (hiddenNotes.isNotEmpty()) " $hiddenNotes" else ""
+                            )
                         }
                     }
-                    else -> items(
-                        filteredAvailable,
-                        key = { "mihon-available-${it.pkgName}" },
-                        contentType = { "mihonAvailableRow" },
-                    ) { ext ->
+                    else -> {
+                        // ROUND 212: the honesty notes ride above the rows
+                        // when anything is hidden/skipped (only then).
+                        if (nsfwHiddenCount > 0 || unsupportedLibCount > 0) {
+                            item(key = "mihon-available-notes", contentType = "mihonSectionBody") {
+                                val notes = buildString {
+                                    if (nsfwHiddenCount > 0) {
+                                        append("$nsfwHiddenCount hidden by the NSFW filter. ")
+                                    }
+                                    if (unsupportedLibCount > 0) {
+                                        append("$unsupportedLibCount skipped — only lib 1.4/1.6 extensions can load.")
+                                    }
+                                }.trim()
+                                EmptySectionBody(notes)
+                            }
+                        }
+                        items(
+                            filteredAvailable,
+                            key = { "mihon-available-${it.pkgName}" },
+                            contentType = { "mihonAvailableRow" },
+                        ) { ext ->
                         MihonAvailableRow(
                             modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
                             extension = ext,
@@ -391,6 +434,7 @@ internal fun MihonExtensionsSection(
                                 scope.launch { mihonManager.installExtension(ext).collect { } }
                             },
                         )
+                        }
                     }
                 }
             }
