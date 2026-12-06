@@ -140,6 +140,11 @@ class SearchViewModel(
 
         /** ROUND 209 (Part C): the persisted anime/manga mode for the search surface. */
         private const val KEY_SEARCH_CONTENT_MODE = "search_content_mode"
+
+        /** ROUND 211: the persisted selected Mihon source id (the manga twin
+         *  of KEY_SELECTED_SOURCE_ID — the picker selection healing reads it
+         *  the same way the aniyomi picker does). */
+        private const val KEY_SELECTED_MANGA_SOURCE_ID = "search_selected_manga_source_id"
     }
 
     private val _uiState = MutableStateFlow<SearchUiState>(SearchUiState.Idle)
@@ -190,6 +195,52 @@ class SearchViewModel(
         } else {
             loadDefaults()
         }
+    }
+
+    // ── ROUND 211: the manga source selection (the Mihon picker) ──────────
+    // Persisted like the aniyomi selection. Null = none picked yet (the
+    // first installed source is used until the user picks — the same
+    // auto-select stance as the aniyomi picker).
+
+    private val _selectedMangaSourceId = MutableStateFlow<String?>(
+        preferenceStore.getString(KEY_SELECTED_MANGA_SOURCE_ID, "").takeIf { it.isNotBlank() }
+    )
+    val selectedMangaSourceId: StateFlow<String?> = _selectedMangaSourceId.asStateFlow()
+
+    /** The installed Mihon sources (the manga picker + the top-bar label),
+     *  the facade twin of [trustedSources] — empty when no provider. */
+    val mangaSources: StateFlow<List<com.confused.anikuta.core.providerapi.Source>> =
+        (mangaProvider?.observeInstalledSources() ?: kotlinx.coroutines.flow.flowOf(emptyList()))
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** The name of the currently effective manga source (persisted pick if
+     *  still installed, else the first installed one) — the top-bar label. */
+    val selectedMangaSourceName: StateFlow<String?> =
+        combine(mangaSources, _selectedMangaSourceId) { sources, pickedId ->
+            sources.firstOrNull { it.sourceId == pickedId }?.name
+                ?: sources.firstOrNull()?.name
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** Pick a Mihon source for the manga mode (persists + reloads the
+     *  current query/defaults against the new source). */
+    fun onSelectMangaSource(sourceId: String) {
+        _selectedMangaSourceId.value = sourceId
+        preferenceStore.putString(KEY_SELECTED_MANGA_SOURCE_ID, sourceId)
+        if (_query.value.isNotBlank()) {
+            searchManga(_query.value)
+        } else {
+            loadMangaDefaults()
+        }
+    }
+
+    /** The effective manga source: the persisted pick when still installed,
+     *  otherwise the first installed one (null when none). */
+    private suspend fun effectiveMangaSource(): com.confused.anikuta.core.providerapi.Source? {
+        val provider = mangaProvider ?: return null
+        val sources = provider.observeInstalledSources().let { flow -> flow.firstOrNullOnce() }
+        if (sources.isNullOrEmpty()) return null
+        return sources.firstOrNull { it.sourceId == _selectedMangaSourceId.value }
+            ?: sources.first()
     }
 
     /** The data sources' toggle-aware state (the picker grays a disabled one). */
@@ -950,9 +1001,8 @@ class SearchViewModel(
         _uiState.value = SearchUiState.Loading
         defaultsJob = viewModelScope.launch {
             try {
-                val sources = provider.observeInstalledSources()
-                    .let { flow -> flow.firstOrNullOnce() }
-                val first = sources?.firstOrNull()
+                // ROUND 211: the picked source (healed to the first installed).
+                val first = effectiveMangaSource()
                 if (first == null) {
                     if (isCurrent(gen)) _uiState.value = SearchUiState.ExtensionNotAvailable
                     return@launch
@@ -977,9 +1027,8 @@ class SearchViewModel(
         _uiState.value = SearchUiState.Loading
         searchJob = viewModelScope.launch {
             try {
-                val sources = provider.observeInstalledSources()
-                    .let { flow -> flow.firstOrNullOnce() }
-                val first = sources?.firstOrNull()
+                // ROUND 211: the picked source (healed to the first installed).
+                val first = effectiveMangaSource()
                 if (first == null) {
                     if (isCurrent(gen)) _uiState.value = SearchUiState.ExtensionNotAvailable
                     return@launch
@@ -2492,11 +2541,10 @@ class SearchViewModel(
                     }
 
                     // ROUND 209 (Part C): the manga facade pages.
+                    // ROUND 211: page the PICKED source, not always the first.
                     PagingMode.MANGA_SEARCH -> {
                         val provider = mangaProvider
-                        val source = provider?.observeInstalledSources()
-                            ?.let { flow -> flow.firstOrNullOnce() }
-                            ?.firstOrNull()
+                        val source = effectiveMangaSource()
                         if (provider == null || source == null) {
                             clearLoadingMore()
                             return@launch

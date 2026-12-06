@@ -106,6 +106,13 @@ fun ExtensionSourcePickerSheet(
     csSources: List<CsProviderSource> = emptyList(),
     selectedCsProvider: String? = null,
     onSelectCs: (String) -> Unit = {},
+    // ── ROUND 211: the manga mode source list (Mihon sources only). When
+    // non-empty the sheet shows ONLY these (the video ecosystems hidden) —
+    // the v1.1.136 report: in manga mode this sheet offered Aniyomi +
+    // CloudStream, which can never load manga.
+    mangaSources: List<com.confused.anikuta.core.providerapi.Source> = emptyList(),
+    selectedMangaSourceId: String? = null,
+    onSelectManga: (String) -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
@@ -163,7 +170,7 @@ fun ExtensionSourcePickerSheet(
                 modifier = Modifier.padding(bottom = 12.dp, top = 16.dp),
             )
 
-            if (sources.isEmpty() && csSources.isEmpty()) {
+            if (sources.isEmpty() && csSources.isEmpty() && mangaSources.isEmpty()) {
                 Text(
                     text = "No trusted extension sources installed. Install extensions from Settings → Extensions first.",
                     fontFamily = RobotoFamily,
@@ -171,6 +178,33 @@ fun ExtensionSourcePickerSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 24.dp),
                 )
+            } else if (mangaSources.isNotEmpty()) {
+                // ROUND 211: the manga mode — Mihon sources ONLY (the video
+                // ecosystems can never load manga; offering them here was
+                // the v1.1.136 device complaint).
+                PickerSearchBar(
+                    query = query,
+                    onQueryChange = { query = it },
+                )
+                Spacer(Modifier.height(10.dp))
+                val visibleManga = remember(mangaSources, query) {
+                    val sorted = mangaSources.sortedBy { it.name.lowercase() }
+                    if (query.isBlank()) sorted
+                    else sorted.filter { it.name.contains(query, ignoreCase = true) }
+                }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (visibleManga.isEmpty()) {
+                        item(key = "manga-no-match") { PickerNoMatch() }
+                    } else {
+                        items(visibleManga, key = { it.sourceId }) { source ->
+                            MangaSourceRow(
+                                source = source,
+                                isSelected = source.sourceId == selectedMangaSourceId,
+                                onClick = { onSelectManga(source.sourceId) },
+                            )
+                        }
+                    }
+                }
             } else {
                 // ── D-661: THE SYSTEM SELECTOR — only when both ecosystems
                 // carry sources (one side empty = nothing to switch). ──
@@ -509,6 +543,64 @@ private fun CsSourceRow(
             maxLines = 1,
             modifier = Modifier.weight(1f),
         )
+        if (isSelected) {
+            Icon(
+                imageVector = Icons.Filled.Check,
+                contentDescription = "Selected",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
+/**
+ * ROUND 211: a Mihon (manga) source row — the same row anatomy as the
+ * video rows (name + plain checkmark); the facade [Source] carries no
+ * icon Drawable, so the language tag rides as the subtitle.
+ */
+@Composable
+private fun MangaSourceRow(
+    source: com.confused.anikuta.core.providerapi.Source,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    val bg = if (isSelected) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+    }
+    val fg = if (isSelected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = source.name,
+                fontFamily = RobotoFamily,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = fg,
+                maxLines = 1,
+            )
+            Text(
+                text = "Manga · " + source.lang.uppercase(),
+                fontFamily = RobotoFamily,
+                fontSize = 12.sp,
+                color = if (isSelected) fg else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
         if (isSelected) {
             Icon(
                 imageVector = Icons.Filled.Check,

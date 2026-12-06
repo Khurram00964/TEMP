@@ -183,7 +183,14 @@ fun SearchScreen(
     val csSources by viewModel.csSources.collectAsState()
     val selectedKind by viewModel.selectedKind.collectAsState()
     val selectedCsProvider by viewModel.selectedCsProvider.collectAsState()
-    val selectedExtensionSourceName = when (selectedKind) {
+    // ROUND 211: the manga-mode top-bar label + picker list (the Mihon twin).
+    val mangaSources by viewModel.mangaSources.collectAsState()
+    val selectedMangaSourceId by viewModel.selectedMangaSourceId.collectAsState()
+    val selectedMangaSourceName by viewModel.selectedMangaSourceName.collectAsState()
+    val isMangaMode = contentMode == "manga"
+    val selectedExtensionSourceName = if (isMangaMode) {
+        selectedMangaSourceName
+    } else when (selectedKind) {
         SelectedSourceKind.CLOUDSTREAM ->
             csSources.firstOrNull { it.providerName == selectedCsProvider }?.providerName
         SelectedSourceKind.ANIYOMI ->
@@ -371,7 +378,9 @@ fun SearchScreen(
             onExtensionSourceClick = { showSourcePicker = true },
             selectedExtensionSourceName = selectedExtensionSourceName,
             onDataSourceClick = { showDataSourcePicker = true },
-            selectedDataSourceName = selectedDataSourceName,
+            // ROUND 211: in manga mode the data-source segment reads
+            // "AniList · Manga" (only it serves manga metadata).
+            selectedDataSourceName = if (isMangaMode) "AniList · Manga" else selectedDataSourceName,
             contentMode = if (mangaEnabled) contentMode else null,
             onContentModeSelect = viewModel::onContentModeChange,
         )
@@ -818,6 +827,7 @@ fun SearchScreen(
             current = dataSourceKind,
             tmdbEnabled = tmdbEnabled,
             tvmazeEnabled = tvmazeEnabled,
+            mangaMode = isMangaMode,
             userDisabled = com.confused.anikuta.core.preferences.SearchPreferences.ALL_DATA_SOURCES - enabledSources,
             onSelect = { kind ->
                 showDataSourcePicker = false
@@ -901,6 +911,14 @@ fun SearchScreen(
                     viewModel.onSelectCloudstreamSource(name)
                     showSourcePicker = false
                 }
+            },
+            // ROUND 211: in manga mode the sheet shows Mihon sources ONLY
+            // (the video ecosystems hidden — they cannot load manga).
+            mangaSources = if (isMangaMode) mangaSources else emptyList(),
+            selectedMangaSourceId = selectedMangaSourceId,
+            onSelectManga = { id ->
+                viewModel.onSelectMangaSource(id)
+                showSourcePicker = false
             },
         )
     }
