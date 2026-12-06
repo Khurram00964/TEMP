@@ -551,8 +551,15 @@ object AndroidConfig {
     // mode-aware nav items, in-tab mode switch, Separate hides the pill);
     // the manga library (content_type slice + real main_entry mint +
     // bookmark toggle + reader adoption).
-    const val versionCode = 10237
-    const val versionName = "1.1.137"
+    // ROUND 212 (v1.1.138): the v1.1.137 DEVICE REPORT REPAIRS - the derived
+    // nav route (screen+mode); Library=forces video slice, Manga=the manga
+    // library (MangaLibraryKey, forced manga slice), slice-aware counts;
+    // the pill no longer navigates; manga metadata search (AniList+MAL) +
+    // the Mihon hand-off; bounded manga fetches + the defaults-guard reset;
+    // picker source icons; the popular->latest shelf fallback + in-place
+    // retry; Available honesty notes (NSFW-hidden + unsupported-lib counts).
+    const val versionCode = 10238
+    const val versionName = "1.1.138"
     // ROUND 197 (v1.1.133): THE v1.1.132 DEVICE REPORT - THE PANELS, SETTLED.
     // - The glass/blur is retired (the user's call): Modifier.glass is ONE
     //   solid colour - the card surface pulled 6% toward the accent - plus the
