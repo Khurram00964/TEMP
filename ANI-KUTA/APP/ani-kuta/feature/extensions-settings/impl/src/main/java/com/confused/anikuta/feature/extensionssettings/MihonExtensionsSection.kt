@@ -527,6 +527,7 @@ private fun MihonInstalledRow(
     dragSessionActive: Boolean = false,
     selectionMode: Boolean = false,
     selected: Boolean = false,
+    onSurfaceClick: () -> Unit = {},
     onToggleSelected: () -> Unit = {},
     forcedExit: Boolean = false,
     onUpdate: (() -> Unit)?,
@@ -573,7 +574,7 @@ private fun MihonInstalledRow(
                 enabled = !dragSessionActive,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = if (selectionMode) onToggleSelected else { },
+                onClick = if (selectionMode) onToggleSelected else onSurfaceClick,
             ),
     ) {
         Row(
@@ -640,6 +641,7 @@ private fun MihonErroredRow(
     dragSessionActive: Boolean = false,
     selectionMode: Boolean = false,
     selected: Boolean = false,
+    onSurfaceClick: () -> Unit = {},
     onToggleSelected: () -> Unit = {},
     forcedExit: Boolean = false,
     onRetry: () -> Unit,
@@ -679,7 +681,7 @@ private fun MihonErroredRow(
                 enabled = !dragSessionActive,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = if (selectionMode) onToggleSelected else { },
+                onClick = if (selectionMode) onToggleSelected else onSurfaceClick,
             ),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -747,6 +749,7 @@ private fun MihonUntrustedRow(
     dragSessionActive: Boolean = false,
     selectionMode: Boolean = false,
     selected: Boolean = false,
+    onSurfaceClick: () -> Unit = {},
     onToggleSelected: () -> Unit = {},
     forcedExit: Boolean = false,
     onTrust: () -> Unit,
@@ -792,7 +795,7 @@ private fun MihonUntrustedRow(
                 enabled = !dragSessionActive,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = if (selectionMode) onToggleSelected else { },
+                onClick = if (selectionMode) onToggleSelected else onSurfaceClick,
             ),
     ) {
         Row(
@@ -855,6 +858,7 @@ private fun MihonAvailableRow(
     dragSessionActive: Boolean = false,
     selectionMode: Boolean = false,
     selected: Boolean = false,
+    onSurfaceClick: () -> Unit = {},
     onToggleSelected: () -> Unit = {},
     onInstall: () -> Unit,
 ) {
@@ -884,7 +888,7 @@ private fun MihonAvailableRow(
                 enabled = !dragSessionActive,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = if (selectionMode) onToggleSelected else { },
+                onClick = if (selectionMode) onToggleSelected else onSurfaceClick,
             ),
     ) {
         Row(
