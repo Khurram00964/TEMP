@@ -191,8 +191,11 @@ information density, the Extensions Mihon tab's row details, and manga in Librar
 
 The user device-tested v1.1.136 and reported five gaps. Each maps to a root
 cause found in code (not guessed) and a fix, gated per part
-(build runs `47620524746` + `47621131011` green; the round close-out covers
-the rest; debug `v1.1.137/10237`).
+(build runs `47620524746` + `47621131011` green; the round close-out + the
+pre-report edge-case fixes green at `47623958378`; the release re-created at
+run `47624348744` — the first attempt `47623153143` published pre-fix assets,
+its release was deleted and the failed job re-run so the shipped APK is the
+fixed head `ced1631f`; debug `v1.1.137/10237`).
 
 1. **Mihon Available empty after adding a repo.** Root: `ExtensionsSettingsScreen`
    auto-checked aniyomi + CloudStream on entry and on repo-count change, but

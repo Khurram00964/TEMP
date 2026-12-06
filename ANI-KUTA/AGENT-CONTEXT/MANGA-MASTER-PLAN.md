@@ -20,7 +20,8 @@
 >
 > The user's device test of v1.1.136 found five gaps the demo build had. All five
 > are fixed, each gated on its own green CI run (build runs 47620524746 + 47621131011
-> green; the round close-out run covers the rest):
+> green; the close-out + edge-case-fix runs green (`47622468608`, `47623958378`); the
+> v1.1.137 release re-created at run `47624348744` so the shipped APK is the fixed head):
 >
 > | # | Finding | Fix |
 > |---|---|---|
