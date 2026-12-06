@@ -87,8 +87,10 @@ fun MangaHomeScreen(
             .background(MaterialTheme.colorScheme.screenBackground),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
+            // ROUND 211: "Browse" — the same home heading the video home
+            // carries (the screen IS the home; only its content is manga).
             CollapsingHeader(
-                title = "Manga",
+                title = "Browse",
                 collapsed = collapsed,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -123,6 +125,9 @@ fun MangaHomeScreen(
 }
 
 @Composable
+// ROUND 211: the empty state explains BOTH setup steps (add a repository,
+// then install a source) — previously it read as if nothing was configured
+// even when a repo existed.
 private fun MangaHomeEmptyState(onOpenExtensions: () -> Unit) {
     Column(
         modifier = Modifier
@@ -155,7 +160,8 @@ private fun MangaHomeEmptyState(onOpenExtensions: () -> Unit) {
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Add a Mihon repository in Extensions and install a manga source — its popular titles appear here.",
+            text = "1. Add a Mihon repository (Extensions → Mihon tab → repositories).\n" +
+                "2. Install a manga source from it — its popular titles appear here.",
             fontFamily = RobotoFamily,
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -701,6 +701,8 @@ fun AppRoot() {
     // D-209: captured here so the Cloudflare "Open in WebView" callbacks (non-
     // composable lambdas) can launch CloudflareWebViewActivity.
     val appContext = androidx.compose.ui.platform.LocalContext.current
+    // ROUND 211: the nav set is derived from the live manga prefs (read
+    // after the mode flows below are declared — see effectiveNavItems).
     val navItems = remember {
         listOf(
             NavItem("browse", "Home", NavIcons.Browse),
@@ -732,6 +734,26 @@ fun AppRoot() {
         .collectAsState(initial = appPreferences.mangaEnabled)
     fun setContentMode(mode: String) {
         appPreferences.contentMode = mode
+    }
+
+    // ── ROUND 211: the mode-aware nav set ──
+    // Manga enabled → 5 items with a dedicated "Manga" destination; the
+    // Library tab reads as the VIDEO library (PlayCircle) so the pair is
+    // unambiguous. Separate presentation hides the in-app mode pill (the
+    // launcher form owns the mode) but keeps the Manga destination.
+    val mangaPresentationState by remember { appPreferences.mangaPresentationFlow() }
+        .collectAsState(initial = appPreferences.mangaModePresentation)
+    val isSeparatePresentation = mangaPresentationState == "separate"
+    val effectiveNavItems: List<NavItem> = if (mangaEnabledState) {
+        listOf(
+            NavItem("browse", "Home", NavIcons.Browse),
+            NavItem("library", "Library", NavIcons.VideoLibrary),
+            NavItem("manga", "Manga", NavIcons.Manga),
+            NavItem("search", "Search", NavIcons.Search),
+            NavItem("more", "More", NavIcons.More),
+        )
+    } else {
+        navItems
     }
 
     // D-143: Library selection mode state — shared between LibraryScreen + AppRoot.
@@ -2522,7 +2544,7 @@ fun AppRoot() {
             } else null
 
             AnikutaBottomNavBar(
-                items = navItems,
+                items = effectiveNavItems,
                 currentRoute = currentTab,
                 onSelect = { route ->
                     currentTab = route
@@ -2549,6 +2571,8 @@ fun AppRoot() {
                     when (route) {
                         "browse" -> pushKey(AnimeBrowseKey)
                         "library" -> pushKey(AnimeLibraryKeyImpl)
+                        // ROUND 211: the dedicated Manga destination.
+                        "manga" -> pushKey(com.confused.anikuta.feature.mangabrowse.MangaBrowseKey)
                         "search" -> pushKey(AnimeSearchKey())
                         "more" -> pushKey(MoreKey)
                     }
@@ -2557,23 +2581,33 @@ fun AppRoot() {
                 selectionModeContent = selectionContent,
                 // ROUND 209 (Part C/H): the Anime | Manga switch pill above
                 // the nav pill — visible only when the manga mode is enabled.
-                modeSwitchContent = if (mangaEnabledState) {
+                // ROUND 211: hidden in Separate presentation (the launcher
+                // form owns the mode); the switch stays IN-TAB (Library
+                // stays Library — the v1.1.136 jump-to-Home fix); the Manga
+                // destination is the Home-equivalent in manga mode.
+                modeSwitchContent = if (mangaEnabledState && !isSeparatePresentation) {
                     {
                         com.confused.anikuta.feature.mangabrowse.ModeSwitchPill(
                             contentMode = contentModeState,
                             onSelect = { mode ->
                                 setContentMode(mode)
-                                // Mode switch REPLACES the root (the ContentMode
-                                // doc's mechanism): clear + push the mode's home.
                                 backstack.clear()
-                                if (mode == "manga") {
-                                    currentTab = "browse"
-                                    pushKey(MangaBrowseKey)
-                                } else {
-                                    pushKey(
-                                        if (appPreferences.lastTab == "library") AnimeLibraryKeyImpl
-                                        else AnimeBrowseKey,
-                                    )
+                                when {
+                                    mode == "manga" -> {
+                                        // The Manga destination when it exists;
+                                        // Home otherwise (Separate never shows
+                                        // this pill, so the fallback is belt-and-braces).
+                                        currentTab = if (mangaEnabledState) "manga" else "browse"
+                                        pushKey(MangaBrowseKey)
+                                    }
+                                    currentTab == "manga" -> {
+                                        currentTab = "browse"
+                                        pushKey(AnimeBrowseKey)
+                                    }
+                                    currentTab == "library" -> pushKey(AnimeLibraryKeyImpl)
+                                    currentTab == "search" -> pushKey(AnimeSearchKey())
+                                    currentTab == "more" -> pushKey(MoreKey)
+                                    else -> pushKey(AnimeBrowseKey)
                                 }
                             },
                         )
