@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Backup
@@ -129,6 +130,8 @@ fun SettingsScreen(
     onOpenBackupRestore: () -> Unit = {},
     // Round 143 (D-858): the torrent engine's settings.
     onOpenTorrent: () -> Unit = {},
+    // ROUND 209 (Part H): the Manga settings door.
+    onOpenManga: () -> Unit = {},
     // Round 143: the permissions hub.
     onOpenPermissions: () -> Unit = {},
     onOpenDebug: () -> Unit,
@@ -191,7 +194,8 @@ fun SettingsScreen(
             "home_page" to 6,
             "torrent" to 7,
             "permissions" to 8,
-            "debug" to 9,
+            "manga" to 9,
+            "debug" to 10,
         )
     }
     rememberSettingsAnchorScroll(highlightAnchor, { hubAnchorIndex[it] }, lazyListState)
@@ -454,6 +458,19 @@ fun SettingsScreen(
                                 title = "Permissions",
                                 subtitle = "Allow or review what the app may access",
                                 onClick = onOpenPermissions,
+                            )
+                        }
+
+                        // ── Manga (ROUND 209, Part H) — the manga-mode controls ──
+                        item {
+                            HubSection(
+                                activeAnchor = highlightAnchor,
+                                label = "Manga",
+                                anchorId = "manga",
+                                icon = Icons.AutoMirrored.Filled.MenuBook,
+                                title = "Manga",
+                                subtitle = "Manga mode, presentation, and manga extensions",
+                                onClick = onOpenManga,
                             )
                         }
 

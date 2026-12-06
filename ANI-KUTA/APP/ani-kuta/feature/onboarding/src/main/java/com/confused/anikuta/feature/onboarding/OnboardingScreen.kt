@@ -158,6 +158,11 @@ fun OnboardingScreen(
     // ROUND 189: the background choice lives next to the AMOLED row.
     backgroundOn: Boolean,
     onBackgroundSelected: (Boolean) -> Unit,
+    // ROUND 209 (Part H): the manga-mode opt-in — a real toggle beside the
+    // other appearance rows (no wizard re-wiring: the choice persists and the
+    // shell reacts live).
+    mangaEnabled: Boolean,
+    onMangaEnabledSelected: (Boolean) -> Unit,
     appVersion: String,
     onFinished: () -> Unit,
     // ROUND 144 (D-864): the interactive personalize block's config UIs —
@@ -293,6 +298,8 @@ fun OnboardingScreen(
                         onAmoledSelected = onAmoledSelected,
                         backgroundOn = backgroundOn,
                         onBackgroundSelected = onBackgroundSelected,
+                        mangaEnabled = mangaEnabled,
+                        onMangaEnabledSelected = onMangaEnabledSelected,
                         stepPosition = position,
                         totalSteps = total,
                         // ROUND 148: the gate is BEHIND this step now —
@@ -1003,6 +1010,9 @@ private fun OnboardingThemeStep(
     // ROUND 189: the background choice lives next to the AMOLED row.
     backgroundOn: Boolean,
     onBackgroundSelected: (Boolean) -> Unit,
+    // ROUND 209 (Part H): the manga-mode toggle (see OnboardingScreen).
+    mangaEnabled: Boolean,
+    onMangaEnabledSelected: (Boolean) -> Unit,
     stepPosition: Int,
     totalSteps: Int,
     onBack: () -> Unit,
@@ -1089,6 +1099,16 @@ private fun OnboardingThemeStep(
                 onCheckedChange = onBackgroundSelected,
                 title = "Color backgrounds",
                 description = "A soft color wash behind every screen, tinted by your accent.",
+            )
+            // ROUND 209 (Part H): the manga-mode opt-in — the wizard's
+            // "necessary options" prompt. Off = a video-only app (exactly as
+            // before); on = the manga side appears (home, search, extensions).
+            Spacer(Modifier.size(10.dp))
+            OnboardingAmoledRow(
+                checked = mangaEnabled,
+                onCheckedChange = onMangaEnabledSelected,
+                title = "Manga mode",
+                description = "Adds manga reading alongside anime — Mihon extensions, chapter downloads, a reader.",
             )
         }
         Spacer(Modifier.size(8.dp))

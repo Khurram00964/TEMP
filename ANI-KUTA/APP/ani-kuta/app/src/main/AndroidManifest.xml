@@ -167,6 +167,22 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- ROUND 209 (Part H): THE MANGA FORM - the separate launch entry.
+             Same activity; MainActivity detects this alias on launch and opens
+             straight into the manga side (the user's two-forms model). -->
+        <activity-alias
+            android:name=".icons.IconManga"
+            android:enabled="true"
+            android:exported="true"
+            android:label="ANI-KUTA Manga"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <activity-alias
             android:name=".icons.IconDark"
             android:enabled="false"

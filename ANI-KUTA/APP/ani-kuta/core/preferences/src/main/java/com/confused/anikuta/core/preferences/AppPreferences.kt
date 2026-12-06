@@ -37,6 +37,9 @@ class AppPreferences(private val store: PreferenceStore) {
         get() = store.getString(KEY_MANGA_PRESENTATION, "combined")
         set(value) = store.putString(KEY_MANGA_PRESENTATION, value)
 
+    fun mangaPresentationFlow(): kotlinx.coroutines.flow.Flow<String> =
+        store.stringFlow(KEY_MANGA_PRESENTATION, "combined")
+
     /** Which form launched the app last ("anime"/"manga") — Part H's alias read. */
     var launchForm: String
         get() = store.getString(KEY_LAUNCH_FORM, "anime")

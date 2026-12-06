@@ -209,6 +209,24 @@ class MainActivity : com.lagradost.cloudstream3.MainActivity() {
         // it when a context is needed. Held via WeakReference inside
         // CommonActivity (no leak beyond the activity itself).
         CommonActivity.setActivityInstance(this)
+        // ROUND 209 (Part H): THE MANGA FORM - launched through the
+        // .icons.IconManga alias, open straight into the manga side (the
+        // user's two-forms model). The alias is a component of THIS activity,
+        // so the launch component names it. Idempotent: setting the mode on
+        // every manga-form launch is exactly the intent.
+        if (intent?.component?.className?.endsWith("icons.IconManga") == true) {
+            val prefs = org.koin.core.context.GlobalContext.get()
+                .get<com.confused.anikuta.core.preferences.AppPreferences>()
+            prefs.mangaEnabled = true
+            prefs.contentMode = "manga"
+            prefs.launchForm = "manga"
+        } else {
+            runCatching {
+                val prefs = org.koin.core.context.GlobalContext.get()
+                    .get<com.confused.anikuta.core.preferences.AppPreferences>()
+                prefs.launchForm = "anime"
+            }
+        }
         enableEdgeToEdge(
             statusBarStyle = androidx.activity.SystemBarStyle.auto(
                 android.graphics.Color.TRANSPARENT,
@@ -594,6 +612,10 @@ object TorrentKey : NavKey
 // Round 143: the permissions hub — every permission in one place.
 @Serializable
 object PermissionsKey : NavKey
+
+/** ROUND 209 (Part H): the Manga settings page. */
+@kotlinx.serialization.Serializable
+object MangaSettingsKey : NavKey
 
 /**
  * Root tab keys — these are the 4 tabs that show the bottom nav.
@@ -1354,6 +1376,13 @@ fun AppRoot() {
                     )
                 },
                 onAmoledSelected = { themePreferencesForOnboarding.setAmoled(it) },
+                // ROUND 209 (Part H): the manga-mode opt-in (persisted; the
+                // shell + search react live through the prefs flows).
+                mangaEnabled = mangaEnabledState,
+                onMangaEnabledSelected = { enabled ->
+                    appPreferences.mangaEnabled = enabled
+                    if (!enabled) appPreferences.contentMode = "anime"
+                },
                 appVersion = remember {
                     runCatching {
                         appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName
@@ -1788,6 +1817,10 @@ fun AppRoot() {
                 onOpenExtensions = { pushKey(com.confused.anikuta.feature.extensionssettings.ExtensionsSettingsKey(initialTab = "mihon")) },
             )
             // ROUND 209 (Part D placeholder until the details screen lands).
+            is MangaSettingsKey -> com.confused.anikuta.settings.MangaSettingsScreen(
+                onBack = { pop() },
+                onOpenExtensions = { pushKey(com.confused.anikuta.feature.extensionssettings.ExtensionsSettingsKey(initialTab = "mihon")) },
+            )
             is MangaDetailsKey -> com.confused.anikuta.feature.mangadetails.MangaDetailsScreen(
                 detailsKey = currentKey,
                 onBack = { pop() },
@@ -1998,6 +2031,8 @@ fun AppRoot() {
                 onOpenBackupRestore = { pushKey(BackupRestoreKey) },
                 onOpenTorrent = { pushKey(TorrentKey) },
                 onOpenPermissions = { pushKey(PermissionsKey) },
+                // ROUND 209 (Part H): the Manga settings door.
+                onOpenManga = { pushKey(MangaSettingsKey) },
                 onOpenDebug = { pushKey(DebugSettingsKey) },
                 // D-561: the hidden long-press gate on the SAME row.
                 onOpenSponsorDebug = { pushKey(SponsorDebugKey) },
