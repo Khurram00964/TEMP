@@ -119,7 +119,7 @@ internal fun MihonExtensionsSection(
     }
 
     val listState = rememberLazyListState()
-    val isChecking = updateCheckState is MihonExtensionManager.UpdateCheckState.Checking
+    val isChecking = updateCheckState == MihonExtensionManager.UpdateCheckState.Checking
 
     // Untrusted rows enriched from the repo catalog (the shared pattern):
     // a sideloaded APK whose lang parse missed still facts from its listing.
